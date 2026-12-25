@@ -1,0 +1,2999 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>转账审核 · 演示</title>
+  <!--
+    版本：线上基线 2026-11-02
+    发布版本：v1.2 · 2026-11-17
+    资金后台「转账审核」和「匹配转账信息」演示页。
+    商户、人名、邮箱、交易号、付款账号和文件名全部虚构，页面上直接展示。
+    不使用业务截图中的原始记录。
+    相对基线的改动记入同目录「需求调整.md」。
+  -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      color: rgba(0, 0, 0, 0.88);
+      background: #f5f5f5;
+      font-size: 14px;
+      line-height: 1.5715;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid rgba(22, 119, 255, 0.28);
+      outline-offset: 1px;
+    }
+
+    .app { height: 100%; display: flex; flex-direction: column; }
+    .header {
+      height: 48px; flex: none; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; background: #fff; border-bottom: 1px solid #f0f0f0;
+    }
+    .crumb { display: flex; align-items: center; gap: 8px; color: rgba(0, 0, 0, 0.45); min-width: 0; }
+    .crumb .current { color: rgba(0, 0, 0, 0.88); }
+    .sep { display: grid; color: rgba(0, 0, 0, 0.25); }
+    .tools { display: flex; align-items: center; gap: 4px; }
+    .search-btn {
+      height: 32px; width: 180px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff;
+      color: rgba(0, 0, 0, 0.45); display: flex; align-items: center; gap: 8px; padding: 0 10px;
+    }
+    .search-btn span { flex: 1; text-align: left; }
+    .search-btn:hover { border-color: #1677ff; color: rgba(0, 0, 0, 0.65); }
+    kbd {
+      height: 20px; padding: 0 5px; border: 1px solid #d9d9d9; border-radius: 4px;
+      background: #fafafa; color: rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 18px; font-family: inherit;
+    }
+    .icon-btn {
+      width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent;
+      color: rgba(0, 0, 0, 0.65); display: grid; place-items: center; position: relative;
+    }
+    .icon-btn:hover { background: #f5f5f5; color: rgba(0, 0, 0, 0.88); }
+    .dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #ff4d4f; }
+    .avatar {
+      width: 28px; height: 28px; margin-left: 4px; border: 0; border-radius: 50%;
+      background: #3aa76d; color: #fff; display: grid; place-items: center;
+    }
+
+    .tabs {
+      height: 40px; flex: none; display: flex; align-items: center; padding: 0 12px;
+      background: #fff; border-bottom: 1px solid #f0f0f0;
+    }
+    .tab {
+      height: 30px; border: 0; border-radius: 4px; background: #e6f4ff; color: #1677ff;
+      display: inline-flex; align-items: center; gap: 6px; padding: 0 10px;
+    }
+
+    .content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+    .note { margin: 0; color: rgba(0, 0, 0, 0.45); font-size: 12px; }
+    .card { background: #fff; border-radius: 8px; }
+    .filter-card { padding: 16px 20px 14px; flex: none; }
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px 16px; align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .field > span { white-space: nowrap; }
+    .control {
+      height: 32px; width: 100%; border: 1px solid #d9d9d9; border-radius: 6px;
+      background: #fff; padding: 0 11px; outline: none;
+    }
+    .control::placeholder { color: rgba(0, 0, 0, 0.25); }
+    .control:disabled {
+      background: #f5f5f5; color: rgba(0, 0, 0, 0.88); cursor: not-allowed; border-color: #d9d9d9;
+    }
+    .control:disabled::placeholder { color: rgba(0, 0, 0, 0.25); }
+    .control:hover { border-color: #1677ff; }
+    .control:disabled:hover { border-color: #d9d9d9; }
+    .control:focus { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12); }
+    select.control {
+      appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+      background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+    }
+    select.is-placeholder { color: rgba(0, 0, 0, 0.25); }
+    select option { color: rgba(0, 0, 0, 0.88); }
+    .range { display: flex; align-items: center; gap: 6px; position: relative; padding-right: 4px; }
+    .date-field { cursor: pointer; }
+    .date-field .range-text { flex: 1; text-align: left; }
+    .range-text { border: 0; background: transparent; padding: 0; white-space: nowrap; }
+    .range-text.placeholder, .dash { color: rgba(0, 0, 0, 0.25); }
+    .cal { margin-left: auto; border: 0; background: transparent; color: rgba(0, 0, 0, 0.45); display: grid; padding: 0; }
+    .proxy { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .filter-actions { grid-column: 4; justify-self: end; display: flex; justify-content: flex-end; gap: 8px; }
+    .btn {
+      height: 32px; padding: 0 15px; border-radius: 6px; border: 1px solid transparent;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+    }
+    .btn.primary { background: #1677ff; color: #fff; }
+    .btn.primary:hover { background: #4096ff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary:disabled:hover { background: #1677ff; }
+    .btn.default { background: #fff; color: rgba(0, 0, 0, 0.88); border-color: #d9d9d9; }
+    .btn.default:hover { color: #1677ff; border-color: #1677ff; }
+    .btn.ghost { background: #fff; color: #1677ff; border-color: #1677ff; }
+    .btn.ghost:hover { background: #e6f4ff; }
+
+    .table-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; }
+    .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 1880px; table-layout: fixed; font-size: 13px; }
+    th, td {
+      padding: 8px 8px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle;
+      background: #fff; font-weight: 400; white-space: nowrap; overflow: hidden;
+    }
+    th {
+      position: sticky; top: 0; z-index: 2; background: #fafafa; font-weight: 600;
+      white-space: normal; overflow: hidden; line-height: 1.35; vertical-align: bottom;
+    }
+    table.list { width: max-content; min-width: 100%; table-layout: auto; }
+    table.list th, table.list td { white-space: nowrap; }
+    table.list td.revoke-scene { color: #ff4d4f; }
+    table.list th { line-height: 1.5715; vertical-align: middle; }
+    table.list .stack { max-width: none; }
+    table.list .stack span { display: block; white-space: nowrap; }
+    td { overflow: hidden; text-overflow: ellipsis; }
+    tbody tr:hover td { background: #fafafa; }
+    .ops { position: sticky; right: 0; z-index: 1; min-width: 164px; box-shadow: -8px 0 8px rgba(0, 0, 0, 0.03); }
+    th.ops { z-index: 3; }
+    .ops-grid { display: grid; grid-template-columns: 2.5em auto; column-gap: 14px; row-gap: 2px; justify-content: start; }
+    .link { border: 0; background: transparent; padding: 0; color: #1677ff; line-height: 22px; text-align: left; }
+    .link:hover { opacity: 0.75; }
+    .link:disabled { color: rgba(0, 0, 0, 0.25); opacity: 1; }
+    .money { color: #52c41a; font-variant-numeric: tabular-nums; font-weight: 500; }
+    td.confirm { color: #52c41a; }
+    .time { font-variant-numeric: tabular-nums; }
+    .muted, .dash { color: rgba(0, 0, 0, 0.25); }
+    .stack { display: flex; flex-direction: column; gap: 2px; line-height: 1.45; max-width: 200px; }
+    .sub { color: rgba(0, 0, 0, 0.45); font-size: 12px; }
+    .tip { display: inline-flex; align-items: center; gap: 4px; position: relative; }
+    .tip .info { border: 0; background: transparent; color: rgba(0, 0, 0, 0.45); padding: 0; display: grid; }
+    .tip .info { cursor: help; }
+    .empty { text-align: center; color: rgba(0, 0, 0, 0.45); padding: 40px 16px; }
+
+    .wrap { display: block; white-space: normal; word-break: break-all; line-height: 1.45; }
+
+    .pager {
+      flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; color: rgba(0, 0, 0, 0.65);
+    }
+    .pager-left, .pager-pages { display: flex; align-items: center; gap: 8px; }
+    .pager select, .page-btn {
+      height: 32px; min-width: 32px; border: 1px solid #d9d9d9; border-radius: 6px;
+      background: #fff; color: rgba(0, 0, 0, 0.88); padding: 0 8px;
+    }
+    .page-btn { display: grid; place-items: center; padding: 0 4px; }
+    .page-btn.text { color: rgba(0, 0, 0, 0.65); font-size: 12px; }
+    .page-btn.on { background: #1677ff; border-color: #1677ff; color: #fff; }
+    .page-btn:disabled { opacity: 0.35; }
+
+    .mask {
+      position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45);
+      display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+    }
+    .mask.sub { z-index: 60; background: rgba(0, 0, 0, 0.35); }
+    .dialog {
+      width: min(1040px, 100%); max-height: calc(100vh - 48px); background: #fff; border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08), 0 9px 28px rgba(0, 0, 0, 0.08);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .dialog.narrow { width: min(720px, 100%); }
+    .dialog.void { width: min(680px, 100%); }
+    .void-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+    .alert {
+      margin: 8px 24px 0; padding: 12px 16px; border: 1px solid #ffe58f; border-radius: 8px;
+      background: #fffbe6; color: #d48806; line-height: 1.7;
+    }
+    .alert-title { margin: 16px 24px 0; font-weight: 400; line-height: 22px; }
+    .alert p { margin: 0; }
+    .alert p + p { margin-top: 8px; }
+    .who-list { display: grid; gap: 8px; margin: 16px 24px 0; }
+    .who { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; line-height: 22px; }
+    .who em { font-style: normal; color: rgba(0, 0, 0, 0.45); }
+    .void-body { padding: 16px 24px 8px; }
+    .void-box { position: relative; }
+    .void-box textarea.control {
+      height: 132px; min-height: 132px; padding: 8px 11px 28px; resize: vertical; line-height: 1.5715;
+    }
+    .dialog.revoke { width: min(760px, 100%); }
+    .dialog.precharge { width: min(800px, 100%); }
+    .sheet { width: 100%; min-width: 0; border-collapse: collapse; margin: 0 0 16px; table-layout: fixed; }
+    .sheet th, .sheet td { border: 1px solid #f0f0f0; padding: 10px 12px; font-weight: 400; text-align: left; line-height: 22px; white-space: normal; word-break: break-all; overflow: visible; }
+    .sheet th { width: 22%; background: #fafafa; color: rgba(0, 0, 0, 0.88); vertical-align: middle; }
+    .sheet td.money-val { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .sheet .link-num { color: #1677ff; font-weight: 600; }
+    .amount-input { display: flex; align-items: center; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; }
+    .amount-input:focus-within { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12); }
+    .amount-input input { flex: 1; min-width: 0; border: 0; box-shadow: none; height: 32px; }
+    .amount-input input:focus { box-shadow: none; }
+    .amount-input span { flex: none; padding: 0 12px; color: rgba(0, 0, 0, 0.45); border-left: 1px solid #f0f0f0; line-height: 32px; }
+    .amount-input.bad { border-color: #ff4d4f; }
+    .precharge-note textarea.control { height: 96px; min-height: 96px; }
+    .precharge-ft { justify-content: flex-end; }
+    .precharge-hint { margin-right: auto; color: #ff4d4f; }
+    .guide { margin: 8px 0 16px; border: 1px solid #ffe58f; border-radius: 8px; background: #fffbe6; }
+    .guide-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+    .guide-hd h3 { margin: 0; font-size: 14px; font-weight: 600; }
+    .guide-body { margin: 0; padding: 0 16px 12px 32px; line-height: 1.7; }
+    .guide-body li + li { margin-top: 8px; }
+    .attach-tip { margin: 8px 0 0; color: rgba(0, 0, 0, 0.65); line-height: 22px; }
+    .sheet tr.attach-split th,
+    .sheet tr.attach-split td { vertical-align: top; }
+    .sheet tr.attach-split th { padding-top: 16px; }
+    .file-rows { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .file-row {
+      display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px;
+      border: 1px solid #f0f0f0; border-radius: 6px; background: #fafafa;
+    }
+    .file-row .kind {
+      flex: none; box-sizing: border-box; min-width: 40px; height: 22px; padding: 0 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 4px; font-size: 12px; font-weight: 600; font-style: normal; line-height: 1;
+    }
+    .file-row .kind.pdf { color: #cf1322; background: #fff1f0; }
+    .file-row .kind.img { color: #1677ff; background: #e6f4ff; }
+    .file-row .file-name {
+      flex: 1 1 auto; min-width: 0; max-width: none; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; word-break: normal; text-align: left; font-size: 13px; color: rgba(0, 0, 0, 0.88);
+    }
+    .file-row .link { flex: none; margin-left: auto; white-space: nowrap; }
+    .file-row .file-ops { margin-left: auto; display: flex; gap: 12px; flex: none; }
+    .file-row .file-ops .link { margin-left: 0; }
+    .match-files { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 8px; }
+    .match-files .attach-field > span { display: block; margin-bottom: 8px; color: rgba(0, 0, 0, 0.45); }
+    .add-line {
+      display: inline-flex; align-items: center; height: 32px; margin-top: 8px; padding: 0 12px;
+      border: 1px dashed #d9d9d9; border-radius: 6px; background: #fff; color: rgba(0, 0, 0, 0.65); cursor: pointer;
+    }
+    .add-line:hover { border-color: #1677ff; color: #1677ff; }
+    .tip-cell { padding: 8px 12px; }
+    .tip-cell .attach-tip { margin: 0; }
+    .voucher-merge { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+    .voucher-merge .add-line { align-self: flex-start; position: relative; margin-top: 0; }
+    .voucher-merge .add-line input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .voucher-merge .add-line.busy,
+    .voucher-merge .add-line.busy:hover { border-color: #d9d9d9; color: rgba(0, 0, 0, 0.45); cursor: default; }
+    .voucher-merge .add-line.bad { border-color: #ff4d4f; }
+    .voucher-merge .err,
+    .voucher-merge .attach-tip { margin: 0; }
+    .dialog.legend { width: min(560px, 100%); }
+    .legend-view { margin: 12px 24px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fafafa; border-radius: 8px; }
+    .legend-view img { display: block; max-width: 100%; max-height: min(480px, calc(100vh - 220px)); width: auto; height: auto; object-fit: contain; }
+    .notice {
+      display: flex; align-items: flex-start; gap: 8px; margin: 0 0 16px; padding: 8px 12px;
+      border: 1px solid #91caff; border-radius: 8px; background: #e6f4ff;
+      color: rgba(0, 0, 0, 0.88); line-height: 22px;
+    }
+    .notice i {
+      flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%;
+      background: #1677ff; color: #fff; font-style: normal; font-size: 12px;
+      line-height: 16px; text-align: center;
+    }
+    .hint-tag { margin-left: 8px; color: rgba(0, 0, 0, 0.45); }
+    .group-search { position: relative; }
+    .group-search .control { padding-right: 32px; }
+    .group-search .search-icon { position: absolute; right: 10px; top: 8px; color: rgba(0, 0, 0, 0.45); pointer-events: none; }
+    .group-menu {
+      position: absolute; z-index: 2; left: 0; right: 0; top: 36px; max-height: 180px; overflow: auto;
+      background: #fff; border-radius: 8px; padding: 4px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08), 0 9px 28px rgba(0, 0, 0, 0.05);
+    }
+    .group-opt { display: block; width: 100%; padding: 5px 12px; border: 0; border-radius: 4px; background: transparent; text-align: left; line-height: 22px; cursor: pointer; }
+    .group-opt:hover { background: rgba(0, 0, 0, 0.04); }
+    .group-empty { padding: 8px 12px; color: rgba(0, 0, 0, 0.45); }
+    .revoke-remark { padding: 16px 0 8px; }
+    .revoke-box textarea.control { height: 88px; min-height: 88px; }
+    .void-count {
+      position: absolute; right: 12px; bottom: 8px; color: rgba(0, 0, 0, 0.45);
+      font-size: 12px; pointer-events: none;
+    }
+    .dialog.create { width: min(760px, 100%); }
+    .create-bd { padding: 16px 24px 8px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px; }
+    .span2 { grid-column: 1 / -1; }
+    .form-grid > .section-title {
+      margin: 2px 0 -8px; padding-top: 14px; border-top: 1px solid #f0f0f0;
+      font-size: 13px; line-height: 22px; color: rgba(0, 0, 0, 0.88);
+    }
+    .form-grid > .section-title.first { margin-top: 0; padding-top: 0; border-top: 0; }
+    .form-label { display: block; margin-bottom: 8px; }
+    .amount-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; margin-top: 16px; }
+    .cust {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px;
+      background: #fafafa; border-radius: 6px; padding: 12px 16px;
+    }
+    .cust em { display: block; margin-bottom: 4px; font-style: normal; color: rgba(0, 0, 0, 0.45); }
+    .switch-row { display: flex; align-items: center; gap: 8px; }
+    .switch {
+      width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 11px;
+      background: rgba(0, 0, 0, 0.25); display: flex; align-items: center;
+    }
+    .switch i { width: 18px; height: 18px; border-radius: 50%; background: #fff; display: block; }
+    .switch.on { background: #1677ff; justify-content: flex-end; }
+    .split-block { display: flex; flex-direction: column; }
+    .split-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 16px; }
+    .split-hd .form-label { margin-bottom: 0; }
+    .ratio-board { display: grid; gap: 12px; margin-top: 8px; }
+    .ratio-item { min-width: 0; padding: 10px 12px 12px; border: 1px solid #f0f0f0; border-radius: 8px; background: #fafafa; }
+    .ratio-item b { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; line-height: 22px; }
+    .ratio-field {
+      display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px;
+      border: 1px solid #d9d9d9; border-radius: 6px; background: #fff;
+    }
+    .ratio-field:focus-within { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12); }
+    .ratio-field.bad { border-color: #ff4d4f; }
+    .ratio-field input { flex: 1; min-width: 0; height: 30px; border: 0; padding: 0; background: transparent; outline: none; }
+    .ratio-field input:focus { box-shadow: none; }
+    .ratio-field input::placeholder { color: rgba(0, 0, 0, 0.25); }
+    .ratio-field span { flex: none; color: rgba(0, 0, 0, 0.45); }
+    .ratio-sum { margin: 0; color: rgba(0, 0, 0, 0.45); white-space: nowrap; }
+    .ratio-sum.ok { color: #52c41a; }
+    .ratio-sum.bad { color: #ff4d4f; }
+    .ratio-hint { margin: 8px 0 0; color: rgba(0, 0, 0, 0.45); }
+    .ratio-block-note {
+      margin: 12px 0 0; padding: 8px 12px; border: 1px solid #ffe58f; border-radius: 8px;
+      background: #fffbe6; line-height: 22px;
+    }
+    .ratio-sample { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #fafafa; }
+    .ratio-sample-title { margin: 0 0 6px; color: rgba(0, 0, 0, 0.45); }
+    .ratio-sample-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+    .ratio-sample-list b { font-weight: 500; }
+    .upload {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      min-height: 148px; border: 1px dashed #d9d9d9; border-radius: 8px; background: #fafafa;
+      color: rgba(0, 0, 0, 0.45); text-align: center; cursor: pointer;
+    }
+    .upload svg { color: #1677ff; }
+    .upload:hover, .upload.over { border-color: #1677ff; }
+    .upload input { display: none; }
+    .upload.bad { border-color: #ff4d4f; }
+    .upload.busy { border-color: #91caff; background: #f0f7ff; cursor: progress; }
+    .upload.busy strong { color: #1677ff; }
+    .upload-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; align-items: start; }
+    .upload-slot { min-width: 0; }
+    .upload-slot .form-label { margin-bottom: 2px; }
+    .upload-hint { margin: 0 0 6px; color: rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 18px; }
+    .upload.compact { min-height: 64px; gap: 2px; padding: 8px 10px; }
+    .upload.compact svg { width: 20px; height: 20px; }
+    .upload.compact strong { font-size: 13px; font-weight: 500; line-height: 20px; color: rgba(0, 0, 0, 0.88); }
+    .upload-slot .file-list { max-height: 84px; overflow: auto; margin-top: 6px; }
+    .upload-slot .file-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-list { list-style: none; margin: 8px 0 0; padding: 0; }
+    .file-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+    .file-ops { display: flex; gap: 12px; flex: none; }
+    .dialog-hd, .dialog-ft { flex: none; display: flex; align-items: center; padding: 12px 24px; }
+    .dialog-hd { justify-content: space-between; border-bottom: 1px solid #f0f0f0; }
+    .dialog-hd h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .dialog-bd { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 24px 0; }
+    .dialog-ft { justify-content: flex-end; gap: 8px; border-top: 1px solid #f0f0f0; }
+    .section-title { margin: 8px 0 6px; font-size: 14px; font-weight: 600; }
+    .section-title.first { margin-top: 0; }
+    .info {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 48px; row-gap: 6px;
+      background: #fafafa; border-radius: 6px; padding: 12px 16px;
+    }
+    .kv { display: flex; min-width: 0; line-height: 22px; }
+    .kv em, .attach em { flex: none; font-style: normal; color: rgba(0, 0, 0, 0.45); }
+    .kv .val { min-width: 0; }
+    .low { text-transform: lowercase; }
+    .attach { grid-column: 1 / -1; }
+    .attach-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; align-items: flex-start; }
+    .pdf-card {
+      width: 96px; padding: 8px 6px 6px; background: #fff; border: 1px solid #f0f0f0;
+      border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .pdf-card b { color: #f5222d; font-size: 18px; letter-spacing: 1px; line-height: 1; }
+    .pdf-card b.img { color: #1677ff; letter-spacing: 0; font-size: 14px; }
+    .pdf-card .file-name { max-width: 84px; font-size: 12px; color: rgba(0, 0, 0, 0.65); text-align: center; word-break: break-all; }
+    .card-ops { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; }
+    .card-ops .link { font-size: 12px; }
+    .add-file {
+      width: 96px; height: 96px; padding: 0; border: 1px dashed #d9d9d9; border-radius: 4px;
+      background: #fafafa; color: rgba(0, 0, 0, 0.45); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .add-file:hover { border-color: #1677ff; color: #1677ff; }
+    .shot-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .add-mini {
+      width: 24px; height: 24px; padding: 0; border: 1px dashed #d9d9d9; border-radius: 4px;
+      background: #fafafa; color: rgba(0, 0, 0, 0.45); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .add-mini:hover { border-color: #1677ff; color: #1677ff; }
+    .file-chip {
+      display: inline-flex; align-items: center; gap: 8px; max-width: 240px; height: 24px;
+      padding: 0 8px; border: 1px solid #f0f0f0; border-radius: 4px; background: #fafafa; font-size: 12px;
+    }
+    .file-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .radios { display: flex; gap: 20px; margin: 0 0 8px; }
+    .radios label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .req { color: #ff4d4f; margin-right: 4px; font-style: normal; }
+    .req-line { margin: 0 0 8px; }
+    .flow-filters {
+      display: grid; grid-template-columns: 132px 168px 120px 128px minmax(120px, 1fr);
+      gap: 8px; margin-bottom: 10px;
+    }
+    .flow-filters .control { width: 100%; }
+    .flow-filters .btn { width: 64px; height: 32px; }
+    .flow-wrap { max-height: 360px; overflow: auto; border: 1px solid #f0f0f0; border-radius: 6px; }
+    .flow-wrap table { min-width: 1180px; table-layout: auto; font-size: 14px; }
+    .flow-wrap th, .flow-wrap td { overflow: hidden; }
+    .flow-wrap th { top: 0; }
+    .flow-wrap td.check, .flow-wrap th.check { width: 48px; text-align: center; }
+    .flow-wrap tbody tr.picked td { background: #e6f4ff; }
+    .flow-pager { padding: 4px 0 0; }
+    .remark-line { padding: 12px 0 16px; }
+    .remark-label { margin-bottom: 4px; }
+    .remark-line textarea.control {
+      height: 88px; min-height: 88px; padding: 8px 11px; resize: vertical; line-height: 1.5715;
+    }
+    .err { margin: 6px 0 0; color: #ff4d4f; font-size: 12px; }
+    .control.bad { border-color: #ff4d4f; }
+    .hint { margin: 0 0 12px; color: rgba(0, 0, 0, 0.45); }
+    .paper { background: #fafafa; border-radius: 6px; padding: 28px 32px; min-height: 280px; }
+    .bar { height: 12px; margin-bottom: 14px; border-radius: 6px; background: #e6e6e6; }
+    .bar.w80 { width: 80%; } .bar.w60 { width: 60%; } .bar.w90 { width: 46%; } .bar.w40 { width: 32%; }
+    .paper .note { margin-top: 28px; }
+
+    #hover-tip {
+      position: fixed; z-index: 80; max-width: 280px; padding: 8px 10px;
+      background: rgba(0, 0, 0, 0.85); color: #fff; font-size: 12px; line-height: 18px;
+      font-weight: 400; border-radius: 6px; pointer-events: none; white-space: normal;
+    }
+    #hover-tip[hidden] { display: none; }
+
+    #toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 90;
+      display: none; align-items: center; gap: 8px; padding: 10px 16px; background: #fff;
+      border-radius: 8px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+    }
+    #toast.show { display: flex; }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #52c41a; }
+
+    .drawer-mask {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.45);
+    }
+    .drawer {
+      position: absolute; top: 0; right: 0; bottom: 0; width: min(640px, 100%);
+      background: #fff; display: flex; flex-direction: column;
+      box-shadow: -6px 0 16px rgba(0, 0, 0, 0.08);
+    }
+    .drawer-hd, .drawer-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; }
+    .drawer-hd { border-bottom: 1px solid #f0f0f0; }
+    .drawer-hd h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .drawer-bd { overflow: auto; padding: 0 24px 24px; }
+    .drawer-no { color: rgba(0, 0, 0, 0.65); }
+    .chips { display: flex; gap: 8px; }
+    .chip {
+      display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px;
+      border: 1px solid #91caff; color: #1677ff; background: #fff; font-size: 12px; font-style: normal; line-height: 20px;
+    }
+    .chip.fill { background: #e6f4ff; border-color: transparent; }
+    .chip.done { background: #f6ffed; border-color: transparent; color: #389e0d; }
+    .chip.off { background: #f5f5f5; border-color: transparent; color: rgba(0, 0, 0, 0.45); }
+    .block-msg { margin: 0 0 8px; line-height: 1.7; }
+    #revoke-confirm-mask .alert { margin-top: 16px; }
+    .block { padding: 16px 0; border-bottom: 1px solid #f0f0f0; }
+    .block h3 { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
+    .detail-grid, .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; }
+    .detail-grid .span2 { grid-column: 1 / -1; }
+    .drawer .attach-fields { display: flex; flex-direction: column; gap: 16px; }
+    .drawer .attach-field > span { display: block; margin-bottom: 8px; color: rgba(0, 0, 0, 0.45); }
+    .pair span { display: block; margin-bottom: 4px; color: rgba(0, 0, 0, 0.45); }
+    .sum-card { background: #fafafa; border-radius: 6px; padding: 16px 20px; }
+    .sum-card span { color: rgba(0, 0, 0, 0.45); }
+    .sum-card b { display: block; margin-top: 8px; font-size: 16px; font-weight: 600; }
+    .sum-card b.warn { color: #fa8c16; }
+    .steps { list-style: none; margin: 0; padding: 0; }
+    .steps li { position: relative; padding: 0 0 18px 18px; }
+    .steps li:last-child { padding-bottom: 0; }
+    .steps li::before {
+      content: ""; position: absolute; left: 3px; top: 10px; bottom: 0; width: 1px; background: #f0f0f0;
+    }
+    .steps li:last-child::before { display: none; }
+    .steps .dot {
+      position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #1677ff;
+    }
+    .steps .when { margin-top: 4px; color: rgba(0, 0, 0, 0.45); font-size: 12px; }
+
+    @media (max-width: 1280px) {
+      .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .filter-actions { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <style id="gate-lock">
+  body > :not(#gate) { display: none !important; }
+  #gate {
+    position: fixed; inset: 0; z-index: 100; display: grid !important; place-items: center;
+    background: #f5f5f5; font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+  #gate .card {
+    width: min(400px, calc(100% - 32px)); background: #fff; border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.08); padding: 28px 28px 24px;
+  }
+  #gate h1 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: rgba(0,0,0,.88); }
+  #gate p { margin: 0 0 16px; color: rgba(0,0,0,.45); }
+  #gate input {
+    width: 100%; height: 36px; padding: 0 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+  }
+  #gate button {
+    margin-top: 16px; width: 100%; height: 36px; border: 0; border-radius: 6px;
+    background: #1677ff; color: #fff;
+  }
+  #gate .err { margin: 8px 0 0; color: #ff4d4f; font-size: 13px; }
+</style>
+<div id="gate">
+  <form class="card" id="gate-form">
+    <h1>转账审核原型</h1>
+    <p>请输入访问密码</p>
+    <input id="gate-pass" type="password" autocomplete="current-password" placeholder="访问密码" aria-label="访问密码">
+    <p class="err" id="gate-err" hidden>密码不正确</p>
+    <button type="submit">进入</button>
+  </form>
+</div>
+<script>
+(function () {
+  var HASH = "a3f0b546b728e9307255b038e2c16195d5da9c94f64beb273269769e042de0c6";
+  var KEY = "fund-transfer-review-gate";
+  function unlock() {
+    var gate = document.getElementById("gate");
+    var lock = document.getElementById("gate-lock");
+    if (gate) gate.remove();
+    if (lock) lock.remove();
+    try { sessionStorage.setItem(KEY, "1"); } catch (e) {}
+  }
+  try {
+    if (sessionStorage.getItem(KEY) === "1") { unlock(); return; }
+  } catch (e) {}
+  document.getElementById("gate-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var value = document.getElementById("gate-pass").value;
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)).then(function (buf) {
+      var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      if (hex === HASH) unlock();
+      else document.getElementById("gate-err").hidden = false;
+    });
+  });
+})();
+</script>
+<div id="app"></div>
+  <div id="overlay"></div>
+  <div id="drawer"></div>
+  <div id="toast" role="status"></div>
+  <script>
+    const SHOPS = [
+      ["48136", "青岚百货", "finance@qinglan-shop.test"],
+      ["47208", "北港集运", "ops@beigan-logistics.test"],
+      ["46350", "南枝电商", "billing@nanzhi-store.test"],
+      ["45811", "禾风制造", "ap@hefeng-mfg.test"],
+      ["44962", "橘园生鲜", "cashier@juyuan-fresh.test"],
+      ["43827", "白露服饰", "pay@bailu-apparel.test"],
+      ["42790", "云栖贸易", "ops@yunqi-trade.test"],
+      ["41654", "听潮教育", "finance@tingchao-edu.test"]
+    ];
+    const PEOPLE = [
+      ["林知衡", "lin.zhiheng@harbor-demo.test"],
+      ["周澄川", "zhou.chengchuan@harbor-demo.test"],
+      ["苏晚宁", "su.wanning@harbor-demo.test"],
+      ["许嘉树", "xu.jiashu@harbor-demo.test"],
+      ["梁清和", "liang.qinghe@harbor-demo.test"],
+      ["沈知夏", "shen.zhixia@harbor-demo.test"],
+      ["江晚晴", "jiang.wanqing@harbor-demo.test"],
+      ["顾承安", "gu.chengan@harbor-demo.test"]
+    ];
+    const CURRENT_USER = PEOPLE[0];
+    const CURRENT_ROLE = "财务";
+    const SUPERVISOR = [7, 7, 0, 0, 1, 1, 7, 1];
+    const PAYERS = ["林知衡", "周澄川", "苏晚宁", "许嘉树", "梁清和", "沈知夏", "江晚晴", "顾承安", "北港集运", "青岚百货"];
+    const STATUSES = ["待匹配", "已匹配", "退回审批中", "已撤销", "退回并作废"];
+    const BIZ_CODE = { "履约": "fulfill", "广告": "ads", "物流": "logistics" };
+    const PATTERN = [
+      ["Payoneer", 326.4, "待匹配"],
+      ["Payoneer", 2180, "待匹配"],
+      ["Payoneer", null, "未入账"],
+      ["Payoneer", 860.15, "待匹配"],
+      ["Payoneer", 74.2, "待匹配"],
+      ["Payoneer", 1430, "待匹配"],
+      ["Airwallex", 2460, "待匹配"],
+      ["Airwallex", 860, "待匹配"],
+      ["Airwallex", 12880.5, "待匹配"],
+      ["Airwallex", null, "未入账"],
+      ["Airwallex", 640, "待匹配"],
+      ["Payoneer", 990, "待匹配"],
+      ["Payoneer", 412.08, "待匹配"],
+      ["Airwallex", 1575, "待匹配"],
+      ["Payoneer", 88.6, "待匹配"],
+      ["Airwallex", 7300, "待匹配"],
+      ["Payoneer", null, "未入账"],
+      ["Airwallex", 256.75, "待匹配"],
+      ["Payoneer", 1890, "待匹配"],
+      ["Airwallex", 540.2, "待匹配"]
+    ];
+    const AMOUNTS = [2460, 860, 1280, 640, 3180, 75.5, 990, 4320, 150, 1788.25, 560, 2100];
+    const NOTES = ["已电话确认", "凭证待补", "", "金额已核对", "", "同名付款"];
+
+    function mix(index) {
+      let x = Math.imul(index + 0x27d4eb2d, 0x9e3779b1) >>> 0;
+      x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+      x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+      return (x ^ (x >>> 16)) >>> 0;
+    }
+
+    function token(seed, len) {
+      const hex = "0123456789abcdef";
+      let out = "";
+      for (let i = 0; i < len; i += 1) out += hex[(mix(seed + i * 17) >>> (i % 8)) & 15];
+      return out;
+    }
+
+    function uuid(seed) {
+      const value = token(seed, 32);
+      return value.slice(0, 8) + "-" + value.slice(8, 12) + "-4" + value.slice(13, 16) + "-a" + value.slice(17, 20) + "-" + value.slice(20, 32);
+    }
+
+    function pad(value) {
+      return String(value).padStart(2, "0");
+    }
+
+    function stamp(offsetMin) {
+      const date = new Date(Date.UTC(2026, 10, 2, 10, 41, 22) - offsetMin * 60 * 1000);
+      const day = date.getUTCFullYear() + "-" + pad(date.getUTCMonth() + 1) + "-" + pad(date.getUTCDate());
+      return day + " " + pad(date.getUTCHours()) + ":" + pad(date.getUTCMinutes()) + ":" + pad(date.getUTCSeconds());
+    }
+
+    function money(value) {
+      return Number(value).toFixed(2);
+    }
+
+    function reviewNo(index) {
+      const left = String(3000000000 + (mix(index + 21) % 6000000000));
+      const right = String(100000000 + (mix(index + 44) % 900000000));
+      const value = left + right;
+      return value === "2112100248507207680" ? "3188201147603319041" : value;
+    }
+
+    function shotList(index, voucher) {
+      const files = [voucher];
+      const count = 2 + (mix(index + 33) % 2);
+      for (let n = 1; n < count; n += 1) {
+        const name = token(18000 + index * 5 + n, 8);
+        files.push(n % 2 === 1 ? name + ".png" : name.slice(0, 6) + ".pdf");
+      }
+      return files;
+    }
+
+    function rowShots(row) {
+      if (row.shots && row.shots.length) return row.shots;
+      return row.voucher ? [row.voucher] : [];
+    }
+
+    function rowOthers(row) {
+      if (Array.isArray(row.others)) return row.others;
+      return rowShots(row).filter((name) => name && name !== row.voucher);
+    }
+
+    function prechargeFlag(index) {
+      if (index === 0) return "否";
+      if (index === 1 || index === 2 || index === 3) return "是";
+      return index % 3 === 2 ? "否" : "是";
+    }
+
+    function seedApproval(index, status, needsApproval) {
+      if (!needsApproval) return "";
+      if (status === "已撤销") return "审批撤回";
+      if (index === 1) return "审批中";
+      if (index === 2) return "审批通过";
+      return index >= 10 && index % 4 === 2 ? "审批通过" : "审批中";
+    }
+
+    function prechargeNo(index, when) {
+      if (prechargeFlag(index) !== "是") return "";
+      const tail = String(mix(index + 70) % 100).padStart(2, "0");
+      const value = "PF" + when.replace(/\D/g, "").slice(0, 14) + tail;
+      return value === "PF2026101916334498" ? "PF2026110210412207" : value;
+    }
+
+    function esc(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    function showText(value, wrap) {
+      if (!value || value === "-") return esc(value || "-");
+      const text = esc(value);
+      return wrap ? '<span class="wrap">' + text + "</span>" : text;
+    }
+
+    function showStack(main, sub) {
+      return '<div class="stack"><span>' + esc(main) + '</span><span class="sub">' + esc(sub) + "</span></div>";
+    }
+
+    function svg(inner, size) {
+      const px = size || 16;
+      return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
+    }
+
+    const ICONS = {
+      chevron: svg('<path d="M9 6l6 6-6 6"/>', 12),
+      search: svg('<circle cx="11" cy="11" r="6"/><path d="M16 16.5 20 20.5"/>'),
+      bell: svg('<path d="M6.2 9a5.8 5.8 0 1 1 11.6 0c0 6.2 2.4 6.6 2.4 8.2H3.8c0-1.6 2.4-2 2.4-8.2z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+      moon: svg('<path d="M20.5 14.2A8.2 8.2 0 1 1 9.8 3.5 6.6 6.6 0 0 0 20.5 14.2z"/>'),
+      calendar: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10h16"/>', 14),
+      download: svg('<path d="M12 4v10"/><path d="M8 10.5 12 14.5l4-4"/><path d="M5 19h14"/>', 14),
+      plus: svg('<path d="M12 5v14M5 12h14"/>', 14),
+      file: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', 14),
+      close: svg('<path d="M6 6l12 12M18 6 6 18"/>', 16),
+      user: svg('<circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.4-2.6 3.6-4 6.5-4s5.1 1.4 6.5 4"/>', 16),
+      info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/>', 14),
+      help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.1 1-1.1 1.9"/><path d="M12 17.2h.01"/>', 14),
+      upload: svg('<path d="M12 16V6"/><path d="M8 9.5 12 5.5l4 4"/><path d="M5 19h14"/>', 28)
+    };
+    const AMOUNT_TIP = "期望充入商户资金账户的金额，使用入账币种。与转账币种相同时，应小于或等于转账金额；币种不同时按账户币种填写，不能与转账金额直接比较。";
+    const ACCOUNT_CCY_TIP = "商户资金账户的币种。随所选客户自动带出，不可修改。";
+
+    function tipLabel(text, tip) {
+      return '<span class="tip"><span class="tip-text">' + esc(text) + '</span><button type="button" class="info" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + ICONS.help + "</button></span>";
+    }
+    function amountLabel() {
+      return tipLabel("期望入账金额", AMOUNT_TIP);
+    }
+    function accountCcyLabel() {
+      return tipLabel("入账币种", ACCOUNT_CCY_TIP);
+    }
+
+    const CUSTOMERS = [
+      { biz: "履约", name: "青岚百货", mail: "finance@qinglan-shop.test", id: "48136", erp: "QL-48136", manager: "北港结算组", staff: "林知衡" },
+      { biz: "广告", name: "青岚百货", mail: "finance@qinglan-shop.test", id: "48136", erp: "QL-48136", manager: "青岚投放组", staff: "沈知夏" },
+      { biz: "拒付", name: "青岚百货", mail: "finance@qinglan-shop.test", id: "48136", erp: "QL-48136", manager: "青岚风控组", staff: "梁清和" },
+      { biz: "履约", name: "禾风制造", mail: "ap@hefeng-mfg.test", id: "45811", erp: "HF-45811", manager: "禾风结算组", staff: "许嘉树" },
+      { biz: "广告", name: "白露服饰", mail: "pay@bailu-apparel.test", id: "43827", erp: "BL-43827", manager: "白露投放组", staff: "沈知夏" },
+      { biz: "广告", name: "听潮教育", mail: "finance@tingchao-edu.test", id: "41654", erp: "TC-41654", manager: "听潮投放组", staff: "江晚晴" },
+      { biz: "拒付", name: "听潮教育", mail: "finance@tingchao-edu.test", id: "41654", erp: "TC-41654", manager: "听潮风控组", staff: "顾承安" },
+      { biz: "拒付", name: "橘园生鲜", mail: "cashier@juyuan-fresh.test", id: "44962", erp: "JY-44962", manager: "橘园风控组", staff: "梁清和" },
+      { biz: "拒付", name: "云栖贸易", mail: "ops@yunqi-trade.test", id: "42790", erp: "YQ-42790", manager: "云栖风控组", staff: "顾承安" }
+    ];
+    const MERCHANT_ACCOUNT = { "43827": "CNH" };
+    const PAY_PLATFORMS = ["Payoneer", "Airwallex", "Worldfirst", "PingPong", "Bank Transfer", "Dahsing"];
+    const OPS_GROUPS = ["青岚履约组", "北港履约组", "禾风履约组", "南枝履约组", "橘园履约组", "白露履约组", "云栖履约组", "听潮履约组"];
+
+    function buildRows() {
+      const rows = [];
+      for (let index = 0; index < 48; index += 1) {
+        const shop = SHOPS[index % SHOPS.length];
+        const person = PEOPLE[index % PEOPLE.length];
+        const when = stamp(index * 47);
+        let platform;
+        let amount;
+        let status;
+        if (index < PATTERN.length) {
+          platform = PATTERN[index][0];
+          amount = PATTERN[index][1];
+        } else {
+          platform = index % 3 === 0 ? "Airwallex" : "Payoneer";
+          amount = index % 8 === 0 ? null : Math.round((180 + (mix(index) % 8400) + (mix(index + 9) % 100) / 100) * 100) / 100;
+        }
+        status = index < 10
+          ? ["待匹配", "待匹配", "待匹配", "待匹配", "已匹配", "已匹配", "退回审批中", "已撤销", "已匹配", "退回并作废"][index]
+          : STATUSES[index % STATUSES.length];
+        const biz = index === 3 || index === 4 ? "广告" : index < 20 ? "履约" : (index % 9 === 0 ? "广告" : index % 13 === 0 ? "物流" : "履约");
+        const file = token(12000 + index, 12);
+        const voucherName = file.slice(0, 10) + "…" + file.slice(10, 11) + ".pdf";
+        const shots = shotList(index, voucherName);
+        const applied = prechargeFlag(index) === "是";
+        const fulfill = biz === "履约";
+        rows.push({
+          id: "tr" + String(index + 1).padStart(2, "0"),
+          reviewNo: reviewNo(index),
+          merchantId: shop[0],
+          merchantName: shop[1],
+          merchantUuid: uuid(3000 + index * 13),
+          uniqueId: shop[2],
+          biz: biz,
+          submitAt: when,
+          submitter: person[0],
+          submitterMail: person[1],
+          platform: platform,
+          bizTxn: "MF" + token(5000 + index, 10),
+          transferDate: amount == null ? "-" : when.slice(0, 10),
+          payer: PAYERS[(index + 3) % PAYERS.length],
+          currency: "USD",
+          transferAmt: amount,
+          amount: amount,
+          voucher: voucherName,
+          voucherKey: file,
+          shots: shots,
+          others: shots.filter((name) => name !== voucherName),
+          assign: "-",
+          confirmStatus: "已确认",
+          status: status,
+          internalNote: NOTES[index % NOTES.length],
+          precharge: prechargeFlag(index),
+          prechargeNo: prechargeNo(index, when),
+          prechargeApproval: applied ? seedApproval(index, status, fulfill) : "",
+          prechargeWithdrawAt: applied && fulfill && status === "已撤销" ? plusSeconds(when, 300) : "",
+          expectedAt: applied && index % 4 !== 0 ? when.slice(0, 10) : "",
+          opsGroup: applied && fulfill ? OPS_GROUPS[index % OPS_GROUPS.length] : "",
+          proofFiles: applied && fulfill ? [token(22000 + index, 8) + ".png"] : [],
+          proofKeys: applied && fulfill ? [token(22000 + index, 8)] : [],
+          prechargeRemark: applied ? (fulfill ? "客户已完成转账，申请在途资金预充。" : "广告账户预充。") : "",
+          flowId: stillMatched(status) ? "seed-" + index : ""
+        });
+        attachSettlement(rows[rows.length - 1], index);
+      }
+      return rows;
+    }
+
+    function flowTxn(index) {
+      let value = "zz";
+      for (let i = 0; i < 18; i += 1) value += String(mix(index * 31 + i + 60) % 10);
+      value += "abcdef"[mix(index + 8) % 6] + String(mix(index + 9) % 10);
+      return value;
+    }
+
+    function attachSettlement(row, index) {
+      if (row.precharge !== "是") {
+        row.prechargeCurrency = "";
+        row.prechargeAmount = null;
+      } else if (index % 8 === 0) {
+        row.prechargeCurrency = "";
+        row.prechargeAmount = 0;
+      } else {
+        row.prechargeCurrency = index % 5 === 0 ? "EUR" : "USD";
+        row.prechargeAmount = Math.round((40 + (mix(index + 8) % 12000) / 100) * 100) / 100;
+      }
+      const matched = stillMatched(row.status);
+      if (!matched) {
+        row.creditCurrency = "";
+        row.creditAmount = null;
+        row.payPlatform = "";
+        row.flowTxn = "";
+        row.matchAt = "";
+        row.matcher = "";
+        row.matcherMail = "";
+        row.matchRemark = "";
+        row.auditAt = "";
+        row.auditor = "";
+        row.auditorMail = "";
+        row.auditRemark = "";
+        return;
+      }
+      const matcher = index % 2 === 1 ? CURRENT_USER : PEOPLE[(index % (PEOPLE.length - 1)) + 1];
+      row.creditCurrency = index % 4 === 2 ? "EUR" : "USD";
+      row.creditAmount = Math.round((100 + (mix(index + 15) % 9000) / 100) * 100) / 100;
+      row.payPlatform = row.platform;
+      row.flowTxn = flowTxn(index);
+      row.matchAt = plusSeconds(row.submitAt, 40 + (mix(index) % 180));
+      row.matcher = matcher[0];
+      row.matcherMail = matcher[1];
+      row.matchRemark = index % 9 === 0 ? "流水金额一致" : "";
+      const auditor = PEOPLE[(index + 5) % PEOPLE.length];
+      row.auditAt = plusSeconds(row.matchAt, 20 + (mix(index + 2) % 90));
+      row.auditor = auditor[0];
+      row.auditorMail = auditor[1];
+      row.auditRemark = index % 8 === 0 ? "审核通过" : "";
+      if (row.status === "退回审批中") {
+        const applicant = PEOPLE[(index + 1) % PEOPLE.length];
+        const boss = supervisorOf(applicant[1]);
+        row.voidApplicant = applicant[0];
+        row.voidApplicantMail = applicant[1];
+        row.voidSupervisor = boss[0];
+        row.voidSupervisorMail = boss[1];
+        row.voidAt = plusSeconds(row.matchAt, 90);
+        row.voidRemark = "客户要求退回这笔入账";
+        row.supervisorAt = "";
+        row.supervisorOpinion = "";
+      }
+    }
+
+    function stillMatched(status) {
+      return status === "已匹配" || status === "退回审批中";
+    }
+
+    function isFinance() {
+      return CURRENT_ROLE === "财务";
+    }
+
+    function supervisorOf(mail) {
+      const index = PEOPLE.findIndex((person) => person[1] === mail);
+      return PEOPLE[SUPERVISOR[index < 0 ? 0 : index]];
+    }
+
+    function clearSettlement(row) {
+      row.creditCurrency = "";
+      row.creditAmount = null;
+      row.payPlatform = "";
+      row.flowTxn = "";
+      row.matchAt = "";
+      row.matcher = "";
+      row.matcherMail = "";
+      row.matchRemark = "";
+      row.auditAt = "";
+      row.auditor = "";
+      row.auditorMail = "";
+      row.auditRemark = "";
+    }
+
+    function buildFlows() {
+      const flows = [];
+      ["Airwallex", "Payoneer"].forEach((platform, group) => {
+        for (let index = 0; index < 100; index += 1) {
+          const serial = group * 100 + index;
+          flows.push({
+            id: platform.toLowerCase() + "-" + index,
+            platform: platform,
+            alias: "-",
+            txn: (platform === "Airwallex" ? "AW" : "PN") + token(8000 + serial, 12),
+            time: stamp(180 + serial * 19),
+            currency: index > 0 && index % 23 === 0 ? "EUR" : "USD",
+            net: AMOUNTS[index % AMOUNTS.length],
+            payer: PAYERS[serial % PAYERS.length],
+            account: "demo-" + String(180000 + (mix(serial + 40) % 700000)),
+            note: index % 5 === 0 ? "货款" : ""
+          });
+        }
+      });
+      return flows;
+    }
+
+    const state = {
+      rows: buildRows(),
+      flows: buildFlows(),
+      draft: emptyQuery(),
+      applied: emptyQuery(),
+      page: 1,
+      pageSize: 10,
+      dialog: null,
+      drawerId: null
+    };
+
+    function emptyQuery() {
+      return { reviewNo: "", merchantId: "", merchantName: "", uniqueId: "", biz: "", status: "", start: "", end: "", txn: "", precharge: "", prechargeNo: "" };
+    }
+
+    function emptyFlowQuery(platform) {
+      return { platform: platform, txn: "", currency: "", amount: "", payer: "", account: "", note: "" };
+    }
+
+    function listRows() {
+      const query = state.applied;
+      return state.rows.filter((row) => {
+        if (query.reviewNo && row.reviewNo.indexOf(query.reviewNo.trim()) < 0) return false;
+        if (query.merchantId && row.merchantId.indexOf(query.merchantId.trim()) < 0) return false;
+        if (query.merchantName && row.merchantName.indexOf(query.merchantName.trim()) < 0) return false;
+        if (query.uniqueId && row.uniqueId.toLowerCase().indexOf(query.uniqueId.trim().toLowerCase()) < 0) return false;
+        if (query.biz && row.biz !== query.biz) return false;
+        if (query.status && row.status !== query.status) return false;
+        if (query.txn) {
+          const key = query.txn.trim().toLowerCase();
+          const bizHit = row.bizTxn.toLowerCase().indexOf(key) >= 0;
+          const flowHit = row.flowTxn && row.flowTxn.toLowerCase().indexOf(key) >= 0;
+          if (!bizHit && !flowHit) return false;
+        }
+        if (query.precharge && row.precharge !== query.precharge) return false;
+        if (query.prechargeNo && row.prechargeNo.toLowerCase().indexOf(query.prechargeNo.trim().toLowerCase()) < 0) return false;
+        const day = row.submitAt.slice(0, 10);
+        if (query.start && day < query.start) return false;
+        if (query.end && day > query.end) return false;
+        return true;
+      });
+    }
+
+    function filteredFlows() {
+      const query = state.dialog.applied;
+      return state.flows.filter((flow) => {
+        if (query.platform && flow.platform !== query.platform) return false;
+        if (query.txn && flow.txn.toLowerCase().indexOf(query.txn.trim().toLowerCase()) < 0) return false;
+        if (query.currency && flow.currency !== query.currency) return false;
+        if (query.amount.trim()) {
+          const amount = Number(query.amount);
+          if (!Number.isFinite(amount) || Math.round(flow.net * 100) !== Math.round(amount * 100)) return false;
+        }
+        if (query.payer && flow.payer.indexOf(query.payer.trim()) < 0) return false;
+        if (query.account && flow.account.indexOf(query.account.trim()) < 0) return false;
+        if (query.note && flow.note.indexOf(query.note.trim()) < 0) return false;
+        return true;
+      });
+    }
+
+    function pageWindow(page, pages) {
+      const width = 5;
+      let start = Math.max(1, page - 2);
+      let end = Math.min(pages, start + width - 1);
+      start = Math.max(1, end - width + 1);
+      const list = [];
+      for (let i = start; i <= end; i += 1) list.push(i);
+      return list;
+    }
+
+    function pagerHtml(total, page, pages, pageSize, key, sizeId) {
+      const item = (label, target, disabled, cls) =>
+        '<button type="button" class="page-btn' + (cls ? " " + cls : "") + '" data-' + key + '="' + target + '"' + (disabled ? " disabled" : "") + ">" + label + "</button>";
+      const nums = pageWindow(page, pages).map((num) => item(String(num), num, false, num === page ? "on" : "")).join("");
+      const sizes = [10, 20, 50].map((size) => '<option value="' + size + '"' + (size === pageSize ? " selected" : "") + ">" + size + "条/页</option>").join("");
+      return '<div class="pager-left"><span>共 ' + total + ' 条记录</span><select id="' + sizeId + '" aria-label="每页条数">' + sizes + "</select></div>" +
+        '<div class="pager-pages">' +
+        item("|&lt;", 1, page <= 1, "text") +
+        item("&lt;&lt;", Math.max(1, page - 5), page <= 1, "text") +
+        item("&lt;", Math.max(1, page - 1), page <= 1, "text") +
+        nums +
+        item("&gt;", Math.min(pages, page + 1), page >= pages, "text") +
+        item("&gt;&gt;", Math.min(pages, page + 5), page >= pages, "text") +
+        item("&gt;|", pages, page >= pages, "text") +
+        "</div>";
+    }
+
+    function revokeSceneText(row) {
+      if (row.status === "待匹配") {
+        const stage = prechargeStage(row);
+        if (stage === "none") return "可撤销 · 未发起预充";
+        if (stage === "pending") return "可撤销 · 预充审批中（同步撤回）";
+        if (stage === "done-approved") return "不可撤销 · 预充审批已通过";
+        if (stage === "done-direct") return "不可撤销 · 预充无需审批";
+      }
+      if (row.status === "已撤销") {
+        return row.prechargeApproval === "审批撤回" ? "已撤销 · 预充审批已撤回" : "已撤销";
+      }
+      return "不可撤销 · " + row.status;
+    }
+
+    function rowHtml(row) {
+      const canMatch = row.status === "待匹配";
+      const canRevoke = row.status === "待匹配";
+      const canReject = row.status === "已匹配" && isFinance();
+      const canPrecharge = row.status === "已匹配" && !row.allocated;
+      const amount = row.amount == null ? '<span class="dash">-</span>' : '<span class="money">' + money(row.amount) + "</span>";
+      return "<tr>" +
+        "<td>" + showText(row.reviewNo) + "</td>" +
+        '<td class="revoke-scene">' + esc(revokeSceneText(row)) + "</td>" +
+        "<td>" + esc(row.merchantId) + "</td>" +
+        "<td>" + showText(row.merchantName) + "</td>" +
+        "<td>" + showText(row.uniqueId) + "</td>" +
+        "<td>" + esc(row.biz) + "</td>" +
+        "<td class=\"time\">" + esc(row.submitAt) + "</td>" +
+        "<td>" + showStack(row.submitter, row.submitterMail) + "</td>" +
+        "<td>" + esc(row.platform) + "</td>" +
+        "<td>" + showText(row.bizTxn) + "</td>" +
+        "<td class=\"time\">" + (row.transferDate === "-" ? '<span class="dash">-</span>' : esc(row.transferDate)) + "</td>" +
+        "<td>" + showText(row.payer) + "</td>" +
+        "<td>" + esc(row.currency) + "</td>" +
+        "<td>" + amount + "</td>" +
+        "<td>" + cell(row.assign) + "</td>" +
+        "<td>" + esc(row.status) + "</td>" +
+        '<td><button type="button" class="link" data-act="shot" data-id="' + row.id + '">查看</button></td>' +
+        "<td>" + (row.internalNote ? showText(row.internalNote) : '<span class="dash">-</span>') + "</td>" +
+        "<td>" + esc(row.precharge) + "</td>" +
+        "<td>" + (row.prechargeNo ? '<button type="button" class="link" data-act="precharge-open" data-id="' + row.id + '">' + esc(row.prechargeNo) + "</button>" : '<span class="dash">-</span>') + "</td>" +
+        "<td>" + cell(row.prechargeCurrency) + "</td>" +
+        "<td class=\"time\">" + (row.prechargeAmount == null ? '<span class="dash">-</span>' : money(row.prechargeAmount)) + "</td>" +
+        "<td>" + cell(row.creditCurrency) + "</td>" +
+        "<td>" + (row.creditAmount == null ? '<span class="dash">-</span>' : '<span class="money">' + money(row.creditAmount) + "</span>") + "</td>" +
+        "<td>" + cell(row.payPlatform) + "</td>" +
+        "<td>" + cell(row.flowTxn) + "</td>" +
+        "<td class=\"time\">" + cell(row.matchAt) + "</td>" +
+        "<td>" + personCell(row.matcher, row.matcherMail) + "</td>" +
+        "<td>" + cell(row.matchRemark) + "</td>" +
+        '<td class="ops"><div class="ops-grid">' +
+        '<button type="button" class="link" data-act="match" data-id="' + row.id + '"' + (canMatch ? "" : " disabled") + '>匹配</button>' +
+        '<button type="button" class="link" data-act="revoke" data-id="' + row.id + '"' + (canRevoke ? "" : " disabled") + '>撤销</button>' +
+        '<button type="button" class="link" data-act="precharge-form" data-id="' + row.id + '"' + (canPrecharge ? "" : " disabled") + '>预充</button>' +
+        '<button type="button" class="link" data-act="reject" data-id="' + row.id + '"' + (canReject ? "" : " disabled") + '>退回并作废</button>' +
+        "</div></td></tr>";
+    }
+
+    function cell(value) {
+      if (value == null || value === "" || value === "-") return '<span class="dash">-</span>';
+      return esc(value);
+    }
+
+    function personCell(name, mail) {
+      if (!name) return '<span class="dash">-</span>';
+      return esc(name + "(" + mail + ")");
+    }
+
+    function tipHead(label, title) {
+      return '<th><span class="tip">' + label + '<button type="button" class="info" title="' + esc(title) + '" aria-label="' + esc(title) + '">' + ICONS.info + "</button></span></th>";
+    }
+
+    function optionList(placeholder, value, options) {
+      const head = placeholder ? '<option value="">' + esc(placeholder) + "</option>" : "";
+      return head + options.map((item) => '<option value="' + esc(item) + '"' + (item === value ? " selected" : "") + ">" + esc(item) + "</option>").join("");
+    }
+
+    function shell() {
+      return '<div class="app">' +
+        '<header class="header"><nav class="crumb"><span>Fund</span><span class="sep">' + ICONS.chevron + '</span><span>业务入款</span><span class="sep">' + ICONS.chevron + '</span><span class="current">转账审核</span></nav>' +
+        '<div class="tools"><button type="button" class="search-btn" data-act="palette">' + ICONS.search + "<span>搜索</span><kbd>⌘K</kbd></button>" +
+        '<button type="button" class="icon-btn" data-act="bell" aria-label="通知">' + ICONS.bell + '<i class="dot"></i></button>' +
+        '<button type="button" class="icon-btn" data-act="theme" aria-label="外观">' + ICONS.moon + "</button>" +
+        '<button type="button" class="avatar" data-act="account" aria-label="账户">' + ICONS.user + "</button></div></header>" +
+        '<div class="tabs"><span class="tab">' + ICONS.file + "转账审核</span></div>" +
+        '<main class="content"><p class="note">演示界面 v1.2（2026-11-17）。商户、人名、邮箱、交易号和付款账号都是虚构数据，可以直接阅读。当前操作人：' + esc(CURRENT_USER[0]) + '（' + esc(CURRENT_USER[1]) + '），角色：' + esc(CURRENT_ROLE) + '。退回并作废仅财务可操作，确认后直接回退匹配关系并作废。</p>' +
+        '<section class="card filter-card"><div class="filter-grid">' +
+        field("商户ID", '<input class="control" data-q="merchantId" placeholder="请输入商户ID" aria-label="商户ID">') +
+        field("商户名称", '<input class="control" data-q="merchantName" placeholder="请输入商户名称" aria-label="商户名称">') +
+        field("商户唯一标识", '<input class="control" data-q="uniqueId" placeholder="请输入商户唯一标识" aria-label="商户唯一标识">') +
+        field("子业务名称", '<select class="control is-placeholder" data-q="biz" aria-label="子业务名称">' + optionList("请选择子业务名称", "", ["履约", "广告", "物流"]) + "</select>") +
+        field("状态", '<select class="control is-placeholder" data-q="status" aria-label="状态">' + optionList("请选择状态", "", STATUSES) + "</select>") +
+        field("提交时间", '<div class="control range"><button type="button" class="range-text placeholder" id="start-label" data-act="pick" data-which="start">开始日期</button><span class="dash">—</span><button type="button" class="range-text placeholder" id="end-label" data-act="pick" data-which="end">结束日期</button><button type="button" class="cal" data-act="pick" data-which="start" aria-label="打开日期">' + ICONS.calendar + '</button><input class="proxy" id="start" type="date" aria-label="开始日期"><input class="proxy" id="end" type="date" aria-label="结束日期"></div>') +
+        field("交易ID", '<input class="control" data-q="txn" placeholder="请输入交易ID" aria-label="交易ID">') +
+        field("转账审核单号", '<input class="control" data-q="reviewNo" placeholder="请输入转账审核单号" aria-label="转账审核单号">') +
+        field("预充申请", '<select class="control" data-q="precharge" aria-label="预充申请"><option value="">全部</option><option value="是">是</option><option value="否">否</option></select>') +
+        field("预充申请单号", '<input class="control" data-q="prechargeNo" placeholder="请输入预充申请单号" aria-label="预充申请单号">') +
+        '<div class="filter-actions"><button type="button" class="btn primary" data-act="search">搜索</button><button type="button" class="btn default" data-act="reset">重置</button></div>' +
+        "</div></section>" +
+        '<section class="card table-card"><div class="toolbar"><button type="button" class="btn primary" data-act="create">' + ICONS.plus + '代客提交线下转账</button><button type="button" class="btn ghost" data-act="export">' + ICONS.download + "导出数据</button></div>" +
+        '<div class="table-wrap"><table class="list"><thead><tr>' +
+        "<th>转账审核单号</th><th>撤销场景（演示）</th><th>商户ID</th><th>商户名称</th><th>商户唯一标识</th><th>子业务名称</th><th>提交时间</th><th>提交人</th><th>转账平台</th><th>业务填写交易 ID</th><th>转账日期</th><th>付款人名称</th><th>入账币种</th>" +
+        "<th>" + amountLabel() + "</th><th>转账分配</th><th>状态</th><th>转账截图</th><th>内部备注</th><th>预充申请</th><th>预充申请单号</th>" +
+        "<th>预充币种</th><th>预充金额</th>" +
+        tipHead("客户转账入账币种", "匹配资金流水后的入账币种") +
+        tipHead("客户转账入账金额", "匹配资金流水后的入账金额") +
+        "<th>入款支付平台</th>" +
+        tipHead("交易 ID", "匹配资金流水的交易 ID") +
+        "<th>匹配时间</th><th>匹配人员</th><th>匹配备注</th><th class=\"ops\">操作</th>" +
+        '</tr></thead><tbody id="rows"></tbody></table></div><div class="pager" id="pager"></div></section></main></div>';
+    }
+
+    function field(label, control) {
+      return '<label class="field"><span>' + label + "</span>" + control + "</label>";
+    }
+
+    function currentRow() {
+      return state.rows.find((row) => row.id === state.dialog.rowId);
+    }
+
+    function matchFileRow(name, kind, index) {
+      const image = !/\.pdf$/i.test(name);
+      return '<div class="file-row"><i class="kind ' + (image ? "img" : "pdf") + '">' + (image ? "图片" : "PDF") + '</i><span class="file-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="file-ops"><button type="button" class="link" data-act="preview-file" data-kind="' + kind + '" data-index="' + index + '">查看</button></span></div>';
+    }
+
+    function customerInfo(row) {
+      const voucher = row.voucher ? '<div class="file-rows">' + matchFileRow(row.voucher, "voucher", 0) + "</div>" : "-";
+      const others = rowOthers(row);
+      const otherItems = others.map((name, index) => matchFileRow(name, "other", index)).join("");
+      const otherBody = otherItems ? '<div class="file-rows">' + otherItems + "</div>" : "-";
+      const summary = customerSheet(row);
+      return '<h3 class="section-title first">客户上传的转账信息</h3>' + summary +
+        '<div class="match-files">' +
+        '<div class="attach-field"><span>转账凭证</span>' + voucher + "</div>" +
+        '<div class="attach-field"><span>其它转账附件</span>' + otherBody + "</div></div>";
+    }
+
+    function customerSheet(row) {
+      const transfer = rowTransferAmt(row);
+      const cell = (label, value, moneyCell) => "<th>" + label + "</th><td" + (moneyCell ? ' class="money-val"' : "") + ">" + value + "</td>";
+      return '<table class="sheet"><tbody>' +
+        "<tr>" + cell("商户ID", esc(row.merchantId)) + cell("商户名称", showText(row.merchantName)) + "</tr>" +
+        "<tr>" + cell("商户标识", showText(row.uniqueId, true)) + cell("业务类型", esc(BIZ_CODE[row.biz] || row.biz)) + "</tr>" +
+        "<tr>" + cell("支付平台", '<span class="low">' + esc(row.platform) + "</span>") + cell("转账凭证号", showText(row.bizTxn)) + "</tr>" +
+        "<tr>" + cell("转账币种", esc(row.currency || "-")) + cell("转账金额", transfer == null ? "-" : esc(money(transfer)), true) + "</tr>" +
+        "</tbody></table>";
+    }
+
+    function flowTable() {
+      const all = filteredFlows();
+      const pages = Math.max(1, Math.ceil(all.length / state.dialog.flowPageSize));
+      if (state.dialog.flowPage > pages) state.dialog.flowPage = pages;
+      const start = (state.dialog.flowPage - 1) * state.dialog.flowPageSize;
+      const slice = all.slice(start, start + state.dialog.flowPageSize);
+      const body = slice.length ? slice.map((flow) => {
+        const picked = state.dialog.selectedId === flow.id;
+        return '<tr class="' + (picked ? "picked" : "") + '" data-flow-row="' + esc(flow.id) + '">' +
+          '<td class="check"><input type="checkbox" data-flow="' + esc(flow.id) + '"' + (picked ? " checked" : "") + ' aria-label="选择交易"></td>' +
+          "<td>" + esc(flow.platform) + "</td><td class=\"muted\">" + esc(flow.alias) + "</td><td>" + showText(flow.txn) + "</td>" +
+          '<td class="time">' + esc(flow.time) + "</td><td>" + esc(flow.currency) + '</td><td class="money">' + money(flow.net) + "</td><td>" +
+          showText(flow.payer) + "</td><td>" + showText(flow.account) + "</td></tr>";
+      }).join("") : '<tr><td class="empty" colspan="9">没有符合条件的交易</td></tr>';
+      const error = state.dialog.errors.flow ? '<p class="err" id="flow-error">' + esc(state.dialog.errors.flow) + "</p>" : "";
+      return error + '<div class="flow-wrap" id="flow-anchor"><table><thead><tr><th class="check"></th><th>支付平台</th><th>账户别名</th><th>交易ID</th><th>交易时间</th><th>收款币种</th><th>净金额</th><th>付款方名称</th><th>付款方账号</th></tr></thead><tbody>' +
+        body + "</tbody></table></div>" +
+        '<div class="pager flow-pager">' + pagerHtml(all.length, state.dialog.flowPage, pages, state.dialog.flowPageSize, "fpage", "flow-size") + "</div>";
+    }
+
+    function matchHtml() {
+      const row = currentRow();
+      const dialog = state.dialog;
+      const draft = dialog.draft;
+      const filters = '<div class="flow-filters" id="flow-filters">' +
+        '<select class="control plat" data-filter="platform" aria-label="支付平台">' + optionList("", draft.platform, ["Airwallex", "Payoneer"]) + "</select>" +
+        '<input class="control txn" data-filter="txn" placeholder="交易ID（关键词）" aria-label="交易ID" value="' + esc(draft.txn) + '">' +
+        '<select class="control short' + (draft.currency ? "" : " is-placeholder") + '" data-filter="currency" aria-label="收款币种">' + optionList("收款币种", draft.currency, ["USD", "EUR", "HKD", "CNY"]) + "</select>" +
+        '<input class="control short" data-filter="amount" inputmode="decimal" placeholder="金额（精确）" aria-label="金额" value="' + esc(draft.amount) + '">' +
+        '<input class="control" data-filter="payer" placeholder="付款方名称" aria-label="付款方名称" value="' + esc(draft.payer) + '">' +
+        '<input class="control" data-filter="account" placeholder="付款方账号" aria-label="付款方账号" value="' + esc(draft.account) + '">' +
+        '<input class="control" data-filter="note" placeholder="备注" aria-label="流水备注" value="' + esc(draft.note) + '">' +
+        '<button type="button" class="btn primary" data-act="flow-search">筛选</button></div>';
+      return '<div class="mask" id="mask"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="match-title">' +
+        '<div class="dialog-hd"><h2 id="match-title">匹配转账信息</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="dialog-bd">' + customerInfo(row) +
+        '<h3 class="section-title"><i class="req">*</i>我司收款账户的交易信息（同支付平台）</h3>' + filters + flowTable() +
+        '<div class="remark-line"><h3 class="section-title"><i class="req">*</i>备注</h3>' +
+        '<textarea id="remark" class="control' + (dialog.errors.remark ? " bad" : "") + '" rows="4" placeholder="请填写备注信息">' + esc(dialog.remark) + "</textarea>" +
+        (dialog.errors.remark ? '<p class="err" id="remark-error">' + esc(dialog.errors.remark) + "</p>" : "") +
+        "</div></div>" +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close">取消</button><button type="button" class="btn primary" data-act="ok">确认</button></div></div></div>';
+    }
+
+    function pdfHtml() {
+      const row = state.dialog ? currentRow() : null;
+      const name = state.shotName || (state.dialog && state.dialog.previewName) || (row && row.voucher) || "";
+      return '<div class="mask sub" id="pdf-mask"><div class="dialog narrow" role="dialog" aria-modal="true" aria-label="附件预览">' +
+        '<div class="dialog-hd"><h2>附件预览</h2><button type="button" class="icon-btn" data-act="close-pdf" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="dialog-bd"><div class="paper"><div class="bar w80"></div><div class="bar w60"></div><div class="bar w90"></div><div class="bar w40"></div>' +
+        '<span class="file-name">' + esc(name) + '</span><p class="note">演示占位，不含真实转账凭证。</p></div></div>' +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close-pdf">关闭</button></div></div></div>';
+    }
+
+    function renderRows() {
+      const all = listRows();
+      const pages = Math.max(1, Math.ceil(all.length / state.pageSize));
+      if (state.page > pages) state.page = pages;
+      const start = (state.page - 1) * state.pageSize;
+      const slice = all.slice(start, start + state.pageSize);
+      document.getElementById("rows").innerHTML = slice.length ? slice.map(rowHtml).join("") : '<tr><td class="empty" colspan="30">没有符合条件的记录</td></tr>';
+      document.getElementById("pager").innerHTML = pagerHtml(all.length, state.page, pages, state.pageSize, "page", "page-size");
+    }
+
+    function moneyLabel(currency, value) {
+      const parts = Number(value).toFixed(2).split(".");
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return currency + " " + parts.join(".");
+    }
+
+    function plusSeconds(value, seconds) {
+      const parts = value.split(" ");
+      const clock = parts[1].split(":").map(Number);
+      const total = clock[0] * 3600 + clock[1] * 60 + clock[2] + seconds;
+      return parts[0] + " " + pad(Math.floor(total / 3600) % 24) + ":" + pad(Math.floor(total / 60) % 60) + ":" + pad(total % 60);
+    }
+
+    function drawerFigures(row) {
+      const index = Number(row.id.slice(2)) - 1;
+      const transfer = row.amount == null ? AMOUNTS[index % AMOUNTS.length] : row.amount;
+      let pre = Math.round(Math.max(transfer * 0.08, 0.5) * 100) / 100;
+      let total = Math.round((1200 + (mix(index + 90) % 9000) + (mix(index + 91) % 100) / 100) * 100) / 100;
+      let unpaid = Math.round(total * (30 + (mix(index + 92) % 40)) / 100 * 100) / 100;
+      if (unpaid >= total) unpaid = Math.round(total * 0.4 * 100) / 100;
+      return { transfer: transfer, pre: pre, total: total, unpaid: unpaid };
+    }
+
+    function drawerHtml(row) {
+      const figures = drawerFigures(row);
+      const fulfill = row.biz === "履约";
+      const approvalNo = row.submitAt.replace(/\D/g, "").slice(0, 12);
+      const later = plusSeconds(row.submitAt, 2);
+      const preAmount = row.prechargeAmount == null ? figures.pre : row.prechargeAmount;
+      const preCurrency = row.prechargeCurrency || row.currency;
+      const detailFile = (name) => {
+        const image = !/\.pdf$/i.test(name);
+        return '<div class="file-row"><i class="kind ' + (image ? "img" : "pdf") + '">' + (image ? "图片" : "PDF") + '</i><span class="file-name" title="' + esc(name) + '">' + esc(name) + '</span><button type="button" class="link" data-act="drawer-file" data-name="' + esc(name) + '">查看</button></div>';
+      };
+      const fileList = (names) => names.length ? '<div class="file-rows">' + names.map(detailFile).join("") + "</div>" : "-";
+      const others = rowOthers(row);
+      const proofs = row.proofFiles || [];
+      const apply = fulfill
+        ? '<section class="block"><h3>预充申请信息</h3><div class="detail-grid">' +
+          '<div class="pair"><span>运营部业务组</span>' + esc(row.opsGroup || "-") + "</div><div></div>" +
+          '<div class="pair span2"><span>预充证明资料</span>' + fileList(proofs) + "</div></div></section>"
+        : "";
+      const flow = row.prechargeApproval || "审批中";
+      const view = {
+        "审批中": { approval: "等待审批", pre: "审批中", cls: "fill" },
+        "审批通过": { approval: "审批通过", pre: "已完成", cls: "done" },
+        "审批撤回": { approval: "审批撤回", pre: "审批撤回", cls: "off" }
+      }[flow] || { approval: flow, pre: flow, cls: "fill" };
+      const approval = fulfill
+        ? '<div class="pair"><span>需要审批</span>是</div><div class="pair"><span>审批单号</span>' + esc(approvalNo) + "</div>" +
+          '<div class="pair"><span>审批状态</span><i class="chip ' + view.cls + '">' + esc(view.approval) + '</i></div><div class="pair"><span>预充状态</span><i class="chip ' + view.cls + '">' + esc(view.pre) + "</i></div>"
+        : '<div class="pair"><span>需要审批</span>否</div><div class="pair"><span>预充状态</span><i class="chip fill">已提交</i></div>';
+      let tail = "";
+      if (fulfill && flow === "审批中") tail = " · 等待财务处理";
+      const steps = '<li><i class="dot"></i><div>提交预充申请</div><div class="when">' + esc(row.submitAt) + " · " + esc(row.submitter) + "(" + esc(row.submitterMail) + ")</div></li>" +
+        (fulfill ? '<li><i class="dot"></i><div>已发起飞书审批</div><div class="when">' + esc(later) + tail + "</div></li>" : "") +
+        (fulfill && flow === "审批通过" ? '<li><i class="dot"></i><div>飞书审批通过</div><div class="when">' + esc(plusSeconds(row.submitAt, 600)) + "</div></li>" : "") +
+        (fulfill && flow === "审批撤回" ? '<li><i class="dot"></i><div>转账审核单已撤销，预充审批同步撤回</div><div class="when">' + esc(row.prechargeWithdrawAt || "-") + "</div></li>" : "");
+      return '<div class="drawer-mask" id="drawer-mask"><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="pre-title">' +
+        '<div class="drawer-hd"><h2 id="pre-title">预充详情</h2><button type="button" class="icon-btn" data-act="close-drawer" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="drawer-top"><div class="chips"><span class="chip">' + esc(row.biz) + '</span><span class="chip">' + (fulfill ? esc(view.approval) : "已提交") + '</span></div><span class="drawer-no">' + esc(row.prechargeNo) + "</span></div>" +
+        '<div class="drawer-bd">' +
+        '<section class="block"><h3>单据信息</h3><div class="detail-grid">' +
+        '<div class="pair"><span>预充申请单号</span>' + esc(row.prechargeNo) + "</div>" +
+        '<div class="pair"><span>交易ID</span>' + esc(row.bizTxn) + "</div>" +
+        '<div class="pair"><span>商户ID</span>' + esc(row.merchantId) + "</div>" +
+        '<div class="pair"><span>子业务</span>' + esc(row.biz) + "</div></div></section>" +
+        '<section class="block"><h3>转账附件</h3><div class="attach-fields">' +
+        '<div class="attach-field"><span>转账凭证（证明资料）</span>' + fileList(row.voucher ? [row.voucher] : []) + "</div>" +
+        '<div class="attach-field"><span>其它转账附件</span>' + fileList(others) + "</div></div></section>" +
+        '<section class="block"><h3>商户预充汇总</h3><div class="sum-grid">' +
+        '<div class="sum-card"><span>预充金额累计</span><b>' + esc(moneyLabel(row.currency, figures.total)) + "</b></div>" +
+        '<div class="sum-card"><span>预充金额未还累计</span><b class="warn">' + esc(moneyLabel(row.currency, figures.unpaid)) + "</b></div></div></section>" +
+        '<section class="block"><h3>本单金额</h3><div class="detail-grid">' +
+        '<div class="pair"><span>期望入账金额</span>' + esc(moneyLabel(row.currency, figures.transfer)) + "</div>" +
+        '<div class="pair"><span>预充金额</span>' + esc(moneyLabel(preCurrency, preAmount)) + "</div>" +
+        '<div class="pair"><span>预计到账时间</span>' + esc(row.expectedAt || "-") + "</div></div></section>" +
+        apply +
+        '<section class="block"><h3>审批信息</h3><div class="detail-grid">' + approval + "</div></section>" +
+        '<section class="block"><h3>进度</h3><ol class="steps">' + steps + "</ol></section>" +
+        '<section class="block"><h3>' + (fulfill ? "预充申请说明" : "预充备注") + "</h3><div>" + esc(row.prechargeRemark || "-") + "</div></section>" +
+        "</div></aside></div>";
+    }
+
+    function renderDrawer() {
+      const root = document.getElementById("drawer");
+      if (!state.drawerId) {
+        root.innerHTML = "";
+        return;
+      }
+      const row = state.rows.find((item) => item.id === state.drawerId);
+      root.innerHTML = row && row.prechargeNo ? drawerHtml(row) : "";
+    }
+
+    function openDrawer(row) {
+      state.drawerId = row.id;
+      renderDrawer();
+    }
+
+    function closeDrawer() {
+      state.drawerId = null;
+      renderDrawer();
+    }
+
+    function renderOverlay() {
+      const root = document.getElementById("overlay");
+      if (!state.dialog) {
+        root.innerHTML = "";
+        return;
+      }
+      if (state.dialog.kind === "shots") root.innerHTML = shotsHtml();
+      else if (state.dialog.kind === "precharge") root.innerHTML = prechargeHtml();
+      else if (state.dialog.kind === "invalidate") root.innerHTML = invalidateHtml();
+      else if (state.dialog.kind === "revoke") root.innerHTML = revokeHtml();
+      else if (state.dialog.kind === "revoke-block") root.innerHTML = revokeBlockHtml();
+      else if (state.dialog.kind === "create") root.innerHTML = createHtml();
+      else root.innerHTML = matchHtml();
+      bindCreateZone();
+      bindProofZone();
+    }
+
+    function emptyCreate() {
+      return {
+        biz: "", customer: "", currency: "", platform: "", txn: "", date: "",
+        payer: "", transferAmt: "", amount: "", split: false, ratios: {}, note: "", voucher: null, files: [], errors: {},
+        checking: false, checkSeq: 0, voucherReuse: false
+      };
+    }
+
+    function openCreate() {
+      state.dialog = { kind: "create", form: emptyCreate() };
+      renderOverlay();
+    }
+
+    function syncCreate() {
+      if (!state.dialog || state.dialog.kind !== "create") return;
+      const form = state.dialog.form;
+      ["txn", "date", "payer", "transferAmt", "amount", "note"].forEach((key) => {
+        const el = document.getElementById("create-" + key);
+        if (el) form[key] = el.value;
+      });
+      document.querySelectorAll("[data-ratio]").forEach((el) => {
+        form.ratios[el.dataset.ratio] = el.value;
+      });
+    }
+
+    function createCustomer() {
+      const form = state.dialog.form;
+      return CUSTOMERS.find((item) => item.id === form.customer && item.biz === form.biz);
+    }
+
+    function accountCcyOf(merchantId) {
+      return MERCHANT_ACCOUNT[merchantId] || "USD";
+    }
+
+    function customerAccounts(customer) {
+      if (!customer) return [];
+      const order = ["履约", "广告", "拒付"];
+      return CUSTOMERS.filter((item) => item.id === customer.id).sort((a, b) => order.indexOf(a.biz) - order.indexOf(b.biz));
+    }
+
+    function canSplit(customer) {
+      return customerAccounts(customer).length > 1;
+    }
+
+    function parseRatio(raw) {
+      const text = String(raw || "").trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+      const value = Math.round(Number(text) * 100) / 100;
+      if (value < 0 || value > 100) return null;
+      return value;
+    }
+
+    function formatRatio(value) {
+      return String(Math.round(value * 100) / 100);
+    }
+
+    function ratioTotal(accounts, ratios) {
+      let sum = 0;
+      let complete = true;
+      accounts.forEach((item) => {
+        const value = parseRatio(ratios[item.biz]);
+        if (value == null) complete = false;
+        else sum += value;
+      });
+      return { sum: Math.round(sum * 100) / 100, complete: complete };
+    }
+
+    function ratioWarn(total) {
+      if (total.sum > 100) return "已超过 100%";
+      if (total.complete && total.sum !== 100) return "总和须为 100%";
+      return "";
+    }
+
+    function exampleBase(amountText, currency) {
+      const raw = String(amountText || "").trim();
+      const typed = /^\d+(\.\d{1,2})?$/.test(raw) && Number(raw) > 0;
+      return { amount: typed ? Number(raw) : 100, sample: !typed, currency: currency || "" };
+    }
+
+    function exampleParts(accounts, ratios, amountText, currency) {
+      const base = exampleBase(amountText, currency);
+      const unit = base.currency ? " " + base.currency : "";
+      const title = (base.sample ? "按期望入账 " : "按期望入账金额 ") + money(base.amount) + unit + (base.sample ? " 举例" : " 计算");
+      const lines = accounts.map((item) => {
+        const ratio = parseRatio(ratios[item.biz]);
+        if (ratio == null) return "<span><b>" + esc(item.biz) + "</b> —</span>";
+        const share = Math.round(base.amount * ratio) / 100;
+        return "<span><b>" + esc(item.biz) + "</b> " + esc(formatRatio(ratio) + "%") + " → " + esc(money(share) + unit) + "</span>";
+      }).join("");
+      return { title: title, lines: lines };
+    }
+
+    function paintExample() {
+      const title = document.getElementById("ratio-sample-title");
+      const list = document.getElementById("ratio-sample-list");
+      if (!title || !list || !state.dialog || state.dialog.kind !== "create") return;
+      const form = state.dialog.form;
+      const amountInput = document.getElementById("create-amount");
+      const currencyInput = document.getElementById("create-currency");
+      if (amountInput) form.amount = amountInput.value;
+      if (currencyInput) form.currency = currencyInput.value;
+      const parts = exampleParts(customerAccounts(createCustomer()), form.ratios, form.amount, form.currency);
+      title.textContent = parts.title;
+      list.innerHTML = parts.lines;
+    }
+
+    function rerenderCreate() {
+      const body = document.querySelector(".dialog.create .dialog-bd");
+      const top = body ? body.scrollTop : 0;
+      renderOverlay();
+      const next = document.querySelector(".dialog.create .dialog-bd");
+      if (next) next.scrollTop = top;
+    }
+
+    function readUploadFile(file) {
+      const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      const image = file.type.indexOf("image/") === 0;
+      if (!pdf && !image) {
+        showToast("仅支持图片或 PDF");
+        return null;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        showToast("单个文件不能超过 20M");
+        return null;
+      }
+      return { name: file.name, size: file.size };
+    }
+
+    function addCreateVoucher(list) {
+      if (!state.dialog || state.dialog.kind !== "create") return;
+      syncCreate();
+      const form = state.dialog.form;
+      let picked = null;
+      let extra = 0;
+      Array.from(list || []).forEach((file) => {
+        const item = readUploadFile(file);
+        if (!item) return;
+        if (picked) extra += 1;
+        else picked = item;
+      });
+      if (!picked) return;
+      const seq = form.checkSeq + 1;
+      form.checkSeq = seq;
+      form.checking = true;
+      form.voucherReuse = false;
+      if (form.errors.voucher) delete form.errors.voucher;
+      rerenderCreate();
+      window.setTimeout(() => {
+        if (!state.dialog || state.dialog.kind !== "create" || state.dialog.form.checkSeq !== seq) return;
+        const current = state.dialog.form;
+        current.checking = false;
+        if (voucherContentUsed(picked.name)) {
+          current.voucherReuse = !current.voucher;
+          current.errors.voucher = "该转账凭证已在其它审核单中使用，无法上传";
+        } else {
+          const replaced = !!current.voucher;
+          current.voucher = picked;
+          current.voucherKey = fileStem(picked.name);
+          current.voucherReuse = false;
+          if (current.errors.voucher) delete current.errors.voucher;
+          if (extra) showToast("转账凭证只能上传 1 个");
+          else if (replaced) showToast("已替换转账凭证");
+        }
+        rerenderCreate();
+        if (current.errors.voucher) {
+          const slot = document.querySelector('[data-slot="voucher"]');
+          if (slot) slot.scrollIntoView({ block: "nearest" });
+        }
+      }, 700);
+    }
+
+    function addCreateExtras(list) {
+      if (!state.dialog || state.dialog.kind !== "create") return;
+      syncCreate();
+      const form = state.dialog.form;
+      const next = form.files.slice();
+      Array.from(list || []).forEach((file) => {
+        const item = readUploadFile(file);
+        if (!item) return;
+        if (next.length >= 3) {
+          showToast("其它转账附件最多 3 个");
+          return;
+        }
+        next.push(item);
+      });
+      form.files = next;
+      rerenderCreate();
+    }
+
+    let createPasteSlot = "";
+
+    function bindCreateZone() {
+      document.querySelectorAll(".upload-slot").forEach((slot) => {
+        const zone = slot.querySelector(".upload");
+        slot.addEventListener("mouseenter", () => { createPasteSlot = slot.dataset.slot || ""; });
+        slot.addEventListener("mouseleave", () => {
+          if (createPasteSlot === slot.dataset.slot) createPasteSlot = "";
+        });
+        slot.addEventListener("dragover", (event) => {
+          event.preventDefault();
+          if (zone) zone.classList.add("over");
+        });
+        slot.addEventListener("dragleave", (event) => {
+          if (slot.contains(event.relatedTarget)) return;
+          if (zone) zone.classList.remove("over");
+        });
+        slot.addEventListener("drop", (event) => {
+          event.preventDefault();
+          if (zone) zone.classList.remove("over");
+          if (!event.dataTransfer) return;
+          if (slot.dataset.slot === "voucher") addCreateVoucher(event.dataTransfer.files);
+          else addCreateExtras(event.dataTransfer.files);
+        });
+      });
+    }
+
+    function takeUploadFiles(list) {
+      const incoming = [];
+      Array.from(list || []).forEach((file) => {
+        const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        const image = file.type.indexOf("image/") === 0;
+        if (!pdf && !image) {
+          showToast("仅支持图片或 PDF");
+          return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+          showToast("单个文件不能超过 20M");
+          return;
+        }
+        incoming.push({ name: file.name, size: file.size });
+      });
+      return incoming;
+    }
+
+    function fileStem(name) {
+      const base = String(name || "").trim().toLowerCase().split(/[/\\]/).pop();
+      const dot = base.lastIndexOf(".");
+      return dot > 0 ? base.slice(0, dot) : base;
+    }
+
+    function voucherExists(name) {
+      const key = String(name || "").trim().toLowerCase();
+      if (!key) return false;
+      return state.rows.some((row) => {
+        if (row.status === "已撤销" || row.status === "退回并作废") return false;
+        return String(row.voucher || "").trim().toLowerCase() === key;
+      });
+    }
+
+    function voucherContentUsed(name) {
+      const full = String(name || "").trim().toLowerCase();
+      const stem = fileStem(name);
+      if (!full) return false;
+      return state.rows.some((row) => {
+        if (row.status === "已撤销" || row.status === "退回并作废") return false;
+        const stored = String(row.voucher || "").trim().toLowerCase();
+        const key = String(row.voucherKey || "").trim().toLowerCase();
+        if (stored && stored === full) return true;
+        if (!key || !stem) return false;
+        return stem === key || stem === key.slice(0, 10);
+      });
+    }
+
+    function validateCreate() {
+      syncCreate();
+      const form = state.dialog.form;
+      const errors = {};
+      const customer = createCustomer();
+      if (!form.biz) errors.biz = "请选择子业务";
+      if (!form.customer) errors.customer = "请输入客户";
+      if (!form.currency) errors.currency = "请选择转账币种";
+      if (!form.platform) errors.platform = "请选择支付平台";
+      if (!form.txn.trim()) errors.txn = "请输入转账交易ID";
+      const transferText = String(form.transferAmt || "").trim();
+      const transferNum = Number(transferText);
+      if (!transferText || !Number.isFinite(transferNum) || transferNum <= 0) errors.transferAmt = "请输入转账金额";
+      const amountText = form.amount.trim();
+      const amountNum = Number(amountText);
+      if (!amountText || !Number.isFinite(amountNum) || amountNum <= 0) errors.amount = "请输入期望入账金额";
+      else if (!errors.transferAmt && form.currency && customer && accountCcyOf(customer.id) === form.currency && amountNum > transferNum) {
+        errors.amount = "期望入账金额应小于或等于转账金额";
+      }
+      const accounts = customerAccounts(createCustomer());
+      if (form.split && accounts.length > 1) {
+        accounts.forEach((item) => {
+          if (parseRatio(form.ratios[item.biz]) == null) errors["ratio-" + item.biz] = "请输入" + item.biz + "分配比例";
+        });
+        const warn = ratioWarn(ratioTotal(accounts, form.ratios));
+        if (warn) errors.ratioSum = warn;
+      }
+      if (!form.voucher) errors.voucher = form.voucherReuse ? "该转账凭证已在其它审核单中使用，无法上传" : "请上传转账凭证";
+      else if (voucherExists(form.voucher.name) || voucherContentUsed(form.voucher.name)) errors.voucher = "该转账凭证已存在，请勿重复提交";
+      form.errors = errors;
+      return !Object.keys(errors).length;
+    }
+
+    function submitCreate() {
+      if (state.dialog && state.dialog.form.checking) return;
+      if (!validateCreate()) {
+        renderOverlay();
+        const failed = state.dialog && state.dialog.form.errors;
+        const slot = failed && failed.transferAmt
+          ? document.getElementById("create-transferAmt")
+          : failed && failed.amount
+            ? document.getElementById("create-amount")
+            : document.querySelector('[data-slot="voucher"]');
+        if (failed && (failed.transferAmt || failed.amount || failed.voucher) && slot) slot.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const form = state.dialog.form;
+      const customer = createCustomer();
+      const accounts = customerAccounts(customer);
+      const amount = form.amount.trim() === "" ? null : Number(form.amount);
+      const assign = form.split && accounts.length > 1
+        ? accounts.map((item) => item.biz + " " + formatRatio(parseRatio(form.ratios[item.biz])) + "%").join(" / ")
+        : "-";
+      const index = 200 + state.rows.length;
+      const when = stamp(0);
+      state.rows.unshift({
+        id: "new" + index,
+        reviewNo: reviewNo(index),
+        merchantId: customer.id,
+        merchantName: customer.name,
+        merchantUuid: uuid(9000 + index),
+        uniqueId: customer.mail,
+        biz: form.biz,
+        submitAt: when,
+        submitter: "林知衡",
+        submitterMail: "lin.zhiheng@harbor-demo.test",
+        platform: form.platform,
+        bizTxn: form.txn.trim(),
+        transferDate: form.date || "-",
+        payer: form.payer.trim() || "-",
+        currency: form.currency,
+        transferAmt: Number(String(form.transferAmt || "").trim()),
+        accountCcy: accountCcyOf(customer.id),
+        amount: amount,
+        voucher: form.voucher.name,
+        voucherKey: form.voucherKey || fileStem(form.voucher.name),
+        others: form.files.map((file) => file.name),
+        shots: [form.voucher.name].concat(form.files.map((file) => file.name)),
+        assign: assign,
+        confirmStatus: "已确认",
+        status: "待匹配",
+        allocated: form.split && accounts.length > 1,
+        internalNote: form.note.trim(),
+        precharge: "否",
+        prechargeNo: "",
+        flowId: ""
+      });
+      attachSettlement(state.rows[0], index);
+      state.page = 1;
+      showToast("已提交线下转账（演示）");
+      closeDialog();
+      renderRows();
+    }
+
+    function splitHtml(customer) {
+      if (!canSplit(customer)) return "";
+      const form = state.dialog.form;
+      const accounts = customerAccounts(customer);
+      const total = ratioTotal(accounts, form.ratios);
+      const warn = ratioWarn(total);
+      const sumClass = total.complete && total.sum === 100 ? " ok" : (warn ? " bad" : "");
+      const sumText = "合计 " + formatRatio(total.sum) + "%";
+      const lines = form.split ? accounts.map((item) => {
+        const key = "ratio-" + item.biz;
+        const value = form.ratios[item.biz] || "";
+        return '<div class="ratio-item"><b>' + esc(item.biz) + '</b><div class="ratio-field' + (form.errors[key] ? " bad" : "") + '"><input data-ratio="' + esc(item.biz) + '" inputmode="decimal" placeholder="请输入比例" aria-label="' + esc(item.biz) + '分配比例" value="' + esc(value) + '"><span>%</span></div>' +
+          (form.errors[key] ? '<p class="err">' + esc(form.errors[key]) + "</p>" : "") + "</div>";
+      }).join("") : "";
+      const sample = exampleParts(accounts, form.ratios, form.amount, form.currency);
+      const ratios = form.split
+        ? '<p class="ratio-block-note">使用按比例划拨后，无法使用预充功能。</p>' +
+          '<div class="split-hd"><div class="form-label"><i class="req">*</i>分配比例</div><p class="ratio-sum' + sumClass + '" id="ratio-sum">' + esc(sumText) + "</p></div>" +
+          '<div class="ratio-board" style="grid-template-columns: repeat(' + accounts.length + ', minmax(0, 1fr))">' + lines + "</div>" +
+          '<p class="err" id="ratio-error"' + (warn ? "" : " hidden") + ">" + esc(warn) + "</p>" +
+          '<p class="ratio-hint">匹配成功后，期望入账金额将按业务线分配比例进行分配，总和100%，</p>' +
+          '<div class="ratio-sample"><p class="ratio-sample-title" id="ratio-sample-title">' + esc(sample.title) + '</p><div class="ratio-sample-list" id="ratio-sample-list">' + sample.lines + "</div></div>"
+        : "";
+      return '<div class="span2 split-block"><div class="switch-row"><span>开启按比例划拨</span><button type="button" class="switch' + (form.split ? " on" : "") + '" data-act="toggle-split" role="switch" aria-checked="' + (form.split ? "true" : "false") + '"><i></i></button><span>' + (form.split ? "开启" : "关闭") + "</span></div>" + ratios + "</div>";
+    }
+
+    function createHtml() {
+      const form = state.dialog.form;
+      const errors = form.errors;
+      const customer = createCustomer();
+      const options = CUSTOMERS.filter((item) => item.biz === form.biz).map((item) => {
+        const label = item.biz + "：" + item.name + "（" + item.mail + "）";
+        return '<option value="' + esc(item.id) + '"' + (item.id === form.customer ? " selected" : "") + ">" + esc(label) + "</option>";
+      }).join("");
+      const radio = (value) => '<label><input type="radio" name="create-biz" value="' + value + '"' + (form.biz === value ? " checked" : "") + ">" + value + "</label>";
+      const accountCcy = customer ? accountCcyOf(customer.id) : "";
+      const bad = (key) => errors[key] ? " bad" : "";
+      const err = (key) => errors[key] ? '<p class="err">' + esc(errors[key]) + "</p>" : "";
+      const voucherFile = form.voucher
+        ? '<ul class="file-list"><li><span title="' + esc(form.voucher.name) + '">' + esc(form.voucher.name) + '</span><button type="button" class="link" data-act="remove-file" data-kind="voucher">移除</button></li></ul>'
+        : "";
+      const files = form.files.map((file, index) => '<li><span title="' + esc(file.name) + '">' + esc(file.name) + '</span><button type="button" class="link" data-act="remove-file" data-kind="extra" data-index="' + index + '">移除</button></li>').join("");
+      const uploadZone = (id, multiple, bad, busy) => '<label class="upload compact' + (bad ? " bad" : "") + (busy ? " busy" : "") + '">' + ICONS.upload +
+        "<strong>" + (busy ? "正在识别凭证内容…" : "点击、拖拽或粘贴") + "</strong>" +
+        '<input id="' + id + '" type="file" accept="image/*,.pdf,application/pdf"' + (multiple ? " multiple" : "") + (busy ? " disabled" : "") + "></label>";
+      return '<div class="mask" id="mask"><div class="dialog create" role="dialog" aria-modal="true" aria-labelledby="create-title">' +
+        '<div class="dialog-hd"><h2 id="create-title">代客提交线下转账</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="dialog-bd create-bd"><div class="form-grid">' +
+        '<h3 class="section-title first span2">客户</h3>' +
+        '<div><div class="form-label"><i class="req">*</i>子业务</div><div class="radios">' + radio("广告") + radio("履约") + radio("拒付") + "</div>" + err("biz") + "</div>" +
+        '<div><div class="form-label"><i class="req">*</i>客户</div><select id="create-customer" class="' + (form.customer ? "control" : "control is-placeholder") + bad("customer") + '" aria-label="客户"><option value="">请选择客户</option>' + options + "</select>" + err("customer") + "</div>" +
+        (customer ? '<div class="cust span2"><div><em>商户ID</em>' + esc(customer.id) + "</div><div><em>ERP代码</em>" + esc(customer.erp) + "</div><div><em>业务经理</em>" + esc(customer.manager) + "</div><div><em>业务员</em>" + esc(customer.staff) + "</div></div>" : "") +
+        '<h3 class="section-title span2">客户转账</h3>' +
+        '<div><div class="form-label"><i class="req">*</i>转账币种</div><select id="create-currency" class="' + (form.currency ? "control" : "control is-placeholder") + bad("currency") + '" aria-label="转账币种">' + optionList("请选择转账币种", form.currency, ["USD", "EUR", "HKD", "GBP", "CNY"]) + "</select>" + err("currency") + "</div>" +
+        '<div><div class="form-label"><i class="req">*</i>转账金额</div><div class="amount-input' + (errors.transferAmt ? " bad" : "") + '"><input id="create-transferAmt" class="control" inputmode="decimal" placeholder="请输入转账金额" aria-label="转账金额" value="' + esc(form.transferAmt) + '"><span>' + esc(form.currency || "币种") + "</span></div>" + err("transferAmt") + "</div>" +
+        '<div><div class="form-label"><i class="req">*</i>转账平台</div><select id="create-platform" class="' + (form.platform ? "control" : "control is-placeholder") + bad("platform") + '" aria-label="转账平台">' + optionList("请选择支付平台", form.platform, PAY_PLATFORMS) + "</select>" + err("platform") + "</div>" +
+        '<div><div class="form-label"><i class="req">*</i>交易ID</div><input id="create-txn" class="control' + bad("txn") + '" placeholder="请输入转账交易ID" aria-label="交易ID" value="' + esc(form.txn) + '">' + err("txn") + "</div>" +
+        '<div><div class="form-label">转账日期</div><div class="control range"><span class="range-text' + (form.date ? "" : " placeholder") + '" id="create-date-label">' + esc(form.date || "请选择转账日期") + '</span><button type="button" class="cal" data-act="pick" data-which="create-date" aria-label="打开日期">' + ICONS.calendar + '</button><input class="proxy" id="create-date" type="date" aria-label="转账日期" value="' + esc(form.date) + '"></div></div>' +
+        '<div><div class="form-label">付款人名称</div><input id="create-payer" class="control" placeholder="请输入付款人名称" aria-label="付款人名称" value="' + esc(form.payer) + '"></div>' +
+        '<div class="upload-pair span2">' +
+        '<div class="upload-slot" data-slot="voucher" aria-busy="' + (form.checking ? "true" : "false") + '"><div class="form-label"><i class="req">*</i>转账凭证</div><p class="upload-hint">仅 1 个，图片或 PDF，20M 内。上传后识别凭证内容，已在其它审核单使用的不能上传。</p>' +
+        uploadZone("create-voucher", false, !!errors.voucher, !!form.checking) + voucherFile + err("voucher") + "</div>" +
+        '<div class="upload-slot" data-slot="extra"><div class="form-label">其它转账附件</div><p class="upload-hint">最多 3 个，图片或 PDF，单个 20M 内</p>' +
+        uploadZone("create-files", true, false) + (files ? '<ul class="file-list">' + files + "</ul>" : "") + "</div></div>" +
+        '<h3 class="section-title span2">客户入账</h3>' +
+        '<div><div class="form-label"><i class="req">*</i>' + accountCcyLabel() + '</div><input class="control" value="' + esc(accountCcy) + '" placeholder="请先选择客户" aria-label="入账币种" disabled></div>' +
+        '<div><div class="form-label"><i class="req">*</i>' + amountLabel() + '</div><div class="amount-input' + (errors.amount ? " bad" : "") + '"><input id="create-amount" class="control" inputmode="decimal" placeholder="请输入期望入账金额" aria-label="期望入账金额" value="' + esc(form.amount) + '"><span>' + esc(accountCcy || "币种") + "</span></div>" + err("amount") + "</div>" +
+        splitHtml(customer) +
+        '<div class="span2"><div class="form-label">内部备注</div><div class="void-box">' +
+        '<textarea id="create-note" class="control" maxlength="1000" placeholder="请输入内部备注">' + esc(form.note) + "</textarea>" +
+        '<span class="void-count" id="create-count">' + form.note.length + " / 1000</span></div></div>" +
+        "</div></div>" +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close">取消</button><button type="button" class="btn primary" data-act="create-ok"' + (form.checking ? " disabled" : "") + ">" + (form.checking ? "识别中" : "确认") + "</button></div></div></div>";
+    }
+
+    function openInvalidate(row) {
+      state.dialog = { kind: "invalidate", rowId: row.id, remark: "" };
+      renderOverlay();
+    }
+
+    function invalidateHtml() {
+      const remark = state.dialog.remark || "";
+      return '<div class="mask" id="mask"><div class="dialog void" role="dialog" aria-modal="true" aria-labelledby="void-title">' +
+        '<div class="dialog-hd"><h2 id="void-title">退回并作废</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="void-scroll">' +
+        '<div class="alert-title">说明</div>' +
+        '<div class="alert">' +
+        "<p>退回并作废后，将解除当前转账审核单与已匹配流水的关联关系，并作废该审核单。</p>" +
+        "<p>执行退回前，客户可用余额须大于或等于期望入账金额。满足条件后，系统将从客户可用余额中扣减对应金额。</p>" +
+        "</div>" +
+        '<div class="void-body"><div class="remark-label">备注</div><div class="void-box">' +
+        '<textarea id="void-remark" class="control" maxlength="1000" placeholder="请输入备注信息（最多1000字）">' + esc(remark) + "</textarea>" +
+        '<span class="void-count" id="void-count">' + remark.length + " / 1000</span></div></div></div>" +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close">取消</button><button type="button" class="btn primary" data-act="void-ok">确认退回并作废</button></div></div></div>';
+    }
+
+    function submitVoid() {
+      const row = currentRow();
+      if (!isFinance() || !row || row.status !== "已匹配") return;
+      const input = document.getElementById("void-remark");
+      row.voidRemark = input ? input.value.trim() : "";
+      row.status = "退回并作废";
+      row.flowId = "";
+      clearSettlement(row);
+      showToast("已退回并作废（演示）");
+      closeDialog();
+      renderRows();
+    }
+
+    function prechargeStage(row) {
+      if (row.precharge !== "是" || !row.prechargeNo) return "none";
+      if (row.biz !== "履约") return "done-direct";
+      if (row.prechargeApproval === "审批撤回") return "none";
+      if (row.prechargeApproval === "审批通过") return "done-approved";
+      return "pending";
+    }
+
+    function revokeCheck(row) {
+      if (!row || row.status !== "待匹配") {
+        return { ok: false, message: "当前状态为「" + (row ? row.status : "-") + "」，不能撤销。" };
+      }
+      const stage = prechargeStage(row);
+      if (stage === "done-direct") {
+        return { ok: false, message: "该转账审核单已发起预充（" + row.prechargeNo + "），预充无需审批，视为已预充完成，不能撤销。" };
+      }
+      if (stage === "done-approved") {
+        return { ok: false, message: "该转账审核单的预充审批已通过（" + row.prechargeNo + "），预充已完成，不能撤销。" };
+      }
+      return { ok: true, withdraw: stage === "pending" };
+    }
+
+    function tryRevoke(row) {
+      const check = revokeCheck(row);
+      if (!check.ok) return openRevokeBlock(row, check.message);
+      openRevoke(row);
+    }
+
+    function openRevokeBlock(row, message) {
+      state.dialog = { kind: "revoke-block", rowId: row.id, message: message };
+      renderOverlay();
+    }
+
+    function revokeBlockHtml() {
+      return '<div class="mask" id="mask"><div class="dialog void" role="dialog" aria-modal="true" aria-labelledby="revoke-block-title">' +
+        '<div class="dialog-hd"><h2 id="revoke-block-title">无法撤销</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="void-body"><p class="block-msg">' + esc(state.dialog.message) + "</p></div>" +
+        '<div class="dialog-ft"><button type="button" class="btn primary" data-act="close">知道了</button></div></div></div>';
+    }
+
+    function openRevoke(row) {
+      state.dialog = { kind: "revoke", rowId: row.id, remark: "", error: "", confirm: false, withdraw: false };
+      renderOverlay();
+    }
+
+    function revokeHtml() {
+      const dialog = state.dialog;
+      const row = currentRow();
+      const remark = dialog.remark || "";
+      const withdrawNote = dialog.withdraw
+        ? '<div class="alert"><p>当前转账审核单已经发起预充审批（' + esc(row.prechargeNo) + '），撤销转账审核单会同步撤销预充审批。</p>' +
+          "<p>撤销后，预充订单的审批状态和预充状态都变为「审批撤回」。</p></div>"
+        : "";
+      const confirm = dialog.confirm
+        ? '<div class="mask sub" id="revoke-confirm-mask"><div class="dialog void" role="dialog" aria-modal="true" aria-labelledby="revoke-confirm-title">' +
+          '<div class="dialog-hd"><h2 id="revoke-confirm-title">二次确认</h2><button type="button" class="icon-btn" data-act="revoke-back" aria-label="关闭">' + ICONS.close + "</button></div>" +
+          withdrawNote +
+          '<div class="void-body"><p class="hint">确认撤销该转账审核单？撤销后状态变为已撤销。</p></div>' +
+          '<div class="dialog-ft"><button type="button" class="btn default" data-act="revoke-back">取消</button><button type="button" class="btn primary" data-act="revoke-ok">确认</button></div></div></div>'
+        : "";
+      return '<div class="mask" id="mask"><div class="dialog revoke" role="dialog" aria-modal="true" aria-labelledby="revoke-title">' +
+        '<div class="dialog-hd"><h2 id="revoke-title">撤销转账信息</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="dialog-bd">' + customerInfo(row) +
+        '<div class="revoke-remark"><div class="remark-label"><i class="req">*</i>备注</div><div class="void-box revoke-box">' +
+        '<textarea id="revoke-remark" class="control' + (dialog.error ? " bad" : "") + '" maxlength="200" placeholder="请填写备注信息">' + esc(remark) + "</textarea>" +
+        '<span class="void-count" id="revoke-count">' + remark.length + " / 200</span></div>" +
+        (dialog.error ? '<p class="err">' + esc(dialog.error) + "</p>" : "") +
+        "</div></div>" +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close">取消</button><button type="button" class="btn primary" data-act="revoke-ask">确认撤销</button></div></div></div>' +
+        confirm;
+    }
+
+    function askRevokeConfirm() {
+      const input = document.getElementById("revoke-remark");
+      const value = input ? input.value : "";
+      state.dialog.remark = value;
+      if (!value.trim()) {
+        state.dialog.error = "请填写备注信息";
+        state.dialog.confirm = false;
+        renderOverlay();
+        return;
+      }
+      state.dialog.error = "";
+      const check = revokeCheck(currentRow());
+      if (!check.ok) return openRevokeBlock(currentRow(), check.message);
+      state.dialog.withdraw = check.withdraw;
+      state.dialog.confirm = true;
+      renderOverlay();
+    }
+
+    function submitRevoke() {
+      const row = currentRow();
+      const check = revokeCheck(row);
+      if (!check.ok) {
+        renderRows();
+        return openRevokeBlock(row, "撤销未执行。" + check.message);
+      }
+      if (check.withdraw !== state.dialog.withdraw) {
+        state.dialog.withdraw = check.withdraw;
+        renderOverlay();
+        showToast("预充状态已变化，请重新确认");
+        return;
+      }
+      row.flowId = "";
+      row.status = "已撤销";
+      row.revokeRemark = (state.dialog.remark || "").trim();
+      clearSettlement(row);
+      if (check.withdraw) {
+        row.prechargeApproval = "审批撤回";
+        const now = stamp(0);
+        const floor = plusSeconds(row.submitAt, 300);
+        row.prechargeWithdrawAt = now > floor ? now : floor;
+      }
+      showToast(check.withdraw ? "已撤销，预充审批已同步撤回（演示）" : "已撤销（演示）");
+      closeDialog();
+      renderRows();
+      if (state.drawerId === row.id) renderDrawer();
+    }
+
+    function readListDraft() {
+      document.querySelectorAll("[data-q]").forEach((el) => { state.draft[el.dataset.q] = el.value; });
+      state.draft.start = document.getElementById("start").value;
+      state.draft.end = document.getElementById("end").value;
+    }
+
+    function setDateLabel(which, value) {
+      const label = document.getElementById(which + "-label");
+      label.textContent = value || (which === "start" ? "开始日期" : "结束日期");
+      label.classList.toggle("placeholder", !value);
+    }
+
+    function syncDialogFields() {
+      if (!state.dialog || state.dialog.kind !== "match") return;
+      const remark = document.getElementById("remark");
+      if (remark) state.dialog.remark = remark.value;
+      document.querySelectorAll("[data-filter]").forEach((el) => { state.dialog.draft[el.dataset.filter] = el.value; });
+    }
+
+    function openMatch(row) {
+      state.dialog = {
+        kind: "match",
+        rowId: row.id,
+        draft: emptyFlowQuery(row.platform),
+        applied: emptyFlowQuery(row.platform),
+        flowPage: 1,
+        flowPageSize: 20,
+        selectedId: "",
+        remark: "",
+        errors: {}
+      };
+      renderOverlay();
+    }
+
+    function closeDialog() {
+      state.dialog = null;
+      renderOverlay();
+    }
+
+    function prechargeQuota(row) {
+      const index = Number(row.id.slice(2)) - 1;
+      const cap = Math.round((800 + (mix(index + 40) % 9000)) * 100) / 100;
+      const used = Math.round(cap * (mix(index + 41) % 50) / 100 * 100) / 100;
+      return { currency: row.currency || "USD", cap: cap, used: used, left: Math.round((cap - used) * 100) / 100 };
+    }
+
+    function openPrecharge(row) {
+      state.dialog = { kind: "precharge", rowId: row.id, amount: "", remark: "", arrive: "", viewed: false, voucher: row.voucher || "", voucherKey: row.voucherKey || "", others: rowOthers(row).slice(), proofFiles: [], proofChecking: false, proofCheckSeq: 0, proofReuse: false, group: "", groupQuery: "", groupOpen: false, guideOpen: true, legend: "", errors: {} };
+      renderOverlay();
+    }
+
+    function tomorrowValue() {
+      const date = new Date();
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() + 1);
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return date.getFullYear() + "-" + month + "-" + day;
+    }
+
+    function prechargeAmountPair(placeholder) {
+      const dialog = state.dialog;
+      const row = currentRow();
+      const errors = dialog.errors || {};
+      const arrive = dialog.arrive || "";
+      return '<div class="amount-pair"><div><div class="form-label"><i class="req">*</i>预充金额</div>' +
+        '<div class="amount-input' + (errors.amount ? " bad" : "") + '"><input id="precharge-amount" class="control" inputmode="decimal" placeholder="' + esc(placeholder) + '" aria-label="预充金额" value="' + esc(dialog.amount || "") + '"><span>' + esc(row.currency) + "</span></div>" +
+        (errors.amount ? '<p class="err">' + esc(errors.amount) + "</p>" : "") +
+        '</div><div><div class="form-label">预计到账时间</div>' +
+        '<div class="control range date-field' + (errors.arrive ? " bad" : "") + '" data-act="pick" data-which="precharge-arrive"><span class="range-text' + (arrive ? "" : " placeholder") + '" id="precharge-arrive-label">' + esc(arrive || "请选择预计到账时间") + '</span><button type="button" class="cal" data-act="pick" data-which="precharge-arrive" aria-label="打开日期">' + ICONS.calendar + '</button><input class="proxy" id="precharge-arrive" type="date" min="' + tomorrowValue() + '" aria-label="预计到账时间" value="' + esc(arrive) + '"></div>' +
+        (errors.arrive ? '<p class="err">' + esc(errors.arrive) + "</p>" : "") +
+        "</div></div>";
+    }
+
+    function groupMenuHtml() {
+      const dialog = state.dialog;
+      const query = (dialog.groupQuery || "").trim();
+      const names = OPS_GROUPS.filter((name) => !query || name.indexOf(query) >= 0);
+      const items = names.length ? names.map((name) => '<button type="button" class="group-opt" data-act="group-pick" data-name="' + esc(name) + '">' + esc(name) + "</button>").join("") : '<div class="group-empty">无匹配业务组</div>';
+      return '<div class="group-menu" id="group-menu"' + (dialog.groupOpen ? "" : " hidden") + ">" + items + "</div>";
+    }
+
+    function prechargeHtml() {
+      const row = currentRow();
+      if (row.biz === "履约") return fulfillPrechargeHtml(row);
+      return adPrechargeHtml(row);
+    }
+
+    function attachFile(name, kind, index) {
+      const image = !/\.pdf$/i.test(name);
+      return '<div class="file-row"><i class="kind ' + (image ? "img" : "pdf") + '">' + (image ? "图片" : "PDF") + '</i><span class="file-name" title="' + esc(name) + '">' + esc(name) + '</span><button type="button" class="link" data-act="preview-file" data-kind="' + kind + '" data-index="' + index + '">查看</button></div>';
+    }
+
+    function attachFiles(names, kind) {
+      if (!names.length) return "-";
+      return '<div class="file-rows">' + names.map((name, index) => attachFile(name, kind, index)).join("") + "</div>";
+    }
+
+    function prechargeVoucherBody() {
+      const dialog = state.dialog;
+      const name = dialog.voucher || "";
+      const error = dialog.errors && dialog.errors.voucher;
+      if (name) {
+        const image = !/\.pdf$/i.test(name);
+        return '<div class="file-rows"><div class="file-row"><i class="kind ' + (image ? "img" : "pdf") + '">' + (image ? "图片" : "PDF") + '</i><span class="file-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="file-ops">' +
+          '<button type="button" class="link" data-act="preview-file" data-kind="voucher" data-index="0">查看</button>' +
+          '<button type="button" class="link" data-act="precharge-voucher-remove">删除</button></span></div></div>';
+      }
+      return '<label class="add-line' + (error ? " bad" : "") + '">上传<input id="precharge-voucher" type="file" accept="image/*,.pdf,application/pdf"></label>' +
+        (error ? '<p class="err">' + esc(error) + "</p>" : "");
+    }
+
+    function prechargeOthersBody() {
+      const files = state.dialog.others || [];
+      const rows = files.map((name, index) => {
+        const image = !/\.pdf$/i.test(name);
+        return '<div class="file-row"><i class="kind ' + (image ? "img" : "pdf") + '">' + (image ? "图片" : "PDF") + '</i><span class="file-name" title="' + esc(name) + '">' + esc(name) + '</span><span class="file-ops">' +
+          '<button type="button" class="link" data-act="preview-file" data-kind="other" data-index="' + index + '">查看</button>' +
+          '<button type="button" class="link" data-act="precharge-other-remove" data-index="' + index + '">删除</button></span></div>';
+      }).join("");
+      const add = files.length >= 3 ? "" :
+        '<label class="add-line">上传<input id="precharge-others" type="file" accept="image/*,.pdf,application/pdf" multiple></label>';
+      return '<div class="voucher-merge">' +
+        (rows ? '<div class="file-rows">' + rows + "</div>" : "") +
+        add +
+        '<p class="attach-tip">图片或 PDF，最多 3 个，单个 20M 内。</p></div>';
+    }
+
+    function prechargeAttachRow(withTip) {
+      const tip = withTip
+        ? '<p class="attach-tip">USD 500 以上提供《平台回执》，USD 500 以下提供《转账记录》。<button type="button" class="link" data-act="guide-open">查看填写说明</button></p>'
+        : "";
+      return '<tr class="attach-split"><th>转账凭证（证明资料）</th><td colspan="3"><div class="voucher-merge">' + prechargeVoucherBody() + tip + "</div></td></tr>" +
+        '<tr class="attach-split"><th>其它转账附件</th><td colspan="3">' + prechargeOthersBody() + "</td></tr>";
+    }
+
+    function addPrechargeVoucher(list) {
+      if (!state.dialog || state.dialog.kind !== "precharge") return;
+      syncPrecharge();
+      const dialog = state.dialog;
+      if (dialog.voucher) {
+        showToast("转账凭证只能上传 1 个");
+        return;
+      }
+      let picked = null;
+      let extra = 0;
+      Array.from(list || []).forEach((file) => {
+        const item = readUploadFile(file);
+        if (!item) return;
+        if (picked) extra += 1;
+        else picked = item;
+      });
+      if (!picked) return;
+      dialog.voucher = picked.name;
+      dialog.voucherKey = fileStem(picked.name);
+      dialog.viewed = false;
+      if (dialog.errors) delete dialog.errors.voucher;
+      if (extra) showToast("转账凭证只能上传 1 个");
+      rerenderPrecharge();
+    }
+
+    function addPrechargeOthers(list) {
+      if (!state.dialog || state.dialog.kind !== "precharge") return;
+      syncPrecharge();
+      const dialog = state.dialog;
+      const next = (dialog.others || []).slice();
+      let overflow = false;
+      Array.from(list || []).forEach((file) => {
+        const item = readUploadFile(file);
+        if (!item) return;
+        if (next.length >= 3) {
+          overflow = true;
+          return;
+        }
+        next.push(item.name);
+      });
+      dialog.others = next;
+      if (overflow) showToast("其它转账附件最多 3 个");
+      rerenderPrecharge();
+    }
+
+    function syncPrecharge() {
+      if (!state.dialog || state.dialog.kind !== "precharge") return;
+      const dialog = state.dialog;
+      const amount = document.getElementById("precharge-amount");
+      const remark = document.getElementById("precharge-remark");
+      const arrive = document.getElementById("precharge-arrive");
+      const group = document.getElementById("precharge-group");
+      if (amount) dialog.amount = amount.value;
+      if (remark) dialog.remark = remark.value;
+      if (arrive) dialog.arrive = arrive.value;
+      if (group) {
+        dialog.groupQuery = group.value;
+        dialog.group = OPS_GROUPS.indexOf(group.value) >= 0 ? group.value : "";
+      }
+    }
+
+    function rerenderPrecharge() {
+      const body = document.querySelector(".dialog.precharge .dialog-bd");
+      const top = body ? body.scrollTop : 0;
+      renderOverlay();
+      const next = document.querySelector(".dialog.precharge .dialog-bd");
+      if (next) next.scrollTop = top;
+    }
+
+    function addProofFiles(list) {
+      if (!state.dialog || state.dialog.kind !== "precharge" || state.dialog.proofChecking) return;
+      syncPrecharge();
+      const dialog = state.dialog;
+      if ((dialog.proofFiles || []).length >= 3) {
+        showToast("预充证明资料最多 3 个");
+        return;
+      }
+      const picked = [];
+      Array.from(list || []).forEach((file) => {
+        const item = readUploadFile(file);
+        if (item) picked.push(item);
+      });
+      if (!picked.length) return;
+      const seq = (dialog.proofCheckSeq || 0) + 1;
+      dialog.proofCheckSeq = seq;
+      dialog.proofChecking = true;
+      dialog.proofReuse = false;
+      if (dialog.errors && dialog.errors.proof) delete dialog.errors.proof;
+      rerenderPrecharge();
+      window.setTimeout(() => {
+        if (!state.dialog || state.dialog.kind !== "precharge" || state.dialog.proofCheckSeq !== seq) return;
+        const current = state.dialog;
+        const row = currentRow();
+        current.proofChecking = false;
+        const kept = (current.proofFiles || []).slice();
+        const batchKeys = kept.map((file) => file.key || fileStem(file.name));
+        const elsewhere = [];
+        const here = [];
+        let overflow = false;
+        picked.forEach((item) => {
+          const stem = fileStem(item.name);
+          const usedHere = batchKeys.some((key) => key && (key === stem || key === String(item.name || "").trim().toLowerCase()));
+          if (usedHere) {
+            here.push(item.name);
+            return;
+          }
+          if (proofContentUsed(item.name, row && row.id)) {
+            elsewhere.push(item.name);
+            return;
+          }
+          if (kept.length >= 3) {
+            overflow = true;
+            return;
+          }
+          item.key = stem;
+          kept.push(item);
+          batchKeys.push(stem);
+        });
+        if (overflow) showToast("预充证明资料最多 3 个");
+        current.proofFiles = kept;
+        current.proofReuse = !kept.length && elsewhere.length > 0;
+        if (elsewhere.length || here.length) {
+          current.errors = current.errors || {};
+          current.errors.proof = proofReuseMessage(elsewhere, here);
+        }
+        rerenderPrecharge();
+        if (current.errors && current.errors.proof) {
+          const zone = document.getElementById("proof-zone");
+          if (zone) zone.scrollIntoView({ block: "nearest" });
+        }
+      }, 700);
+    }
+
+    function proofReuseMessage(elsewhere, here) {
+      const quote = (names) => names.map((name) => "「" + name + "」").join("");
+      if (elsewhere.length && here.length) {
+        return "预充证明资料" + quote(elsewhere) + "已在其它预充订单中使用，" + quote(here) + "已在本单使用，无法上传";
+      }
+      if (elsewhere.length === 1) return "该预充证明资料已在其它预充订单中使用，无法上传";
+      if (elsewhere.length) return "预充证明资料" + quote(elsewhere) + "已在其它预充订单中使用，无法上传";
+      if (here.length === 1) return "该预充证明资料已在本单使用，无法上传";
+      return "预充证明资料" + quote(here) + "已在本单使用，无法上传";
+    }
+
+    function bindProofZone() {
+      const zone = document.getElementById("proof-zone");
+      if (!zone || !state.dialog) return;
+      zone.addEventListener("mouseenter", () => { state.dialog.proofHover = true; });
+      zone.addEventListener("mouseleave", () => { if (state.dialog) state.dialog.proofHover = false; });
+      zone.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        zone.classList.add("over");
+      });
+      zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+      zone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        zone.classList.remove("over");
+        if (event.dataTransfer) addProofFiles(event.dataTransfer.files);
+      });
+    }
+
+    function guideHtml() {
+      const open = state.dialog.guideOpen !== false;
+      const legend = (kind, title) => '<button type="button" class="link" data-act="legend" data-kind="' + kind + '">查看图例</button>';
+      return '<section class="guide" id="guide"><div class="guide-hd"><h3>填写说明</h3>' +
+        '<button type="button" class="link" id="guide-toggle" data-act="guide-toggle">' + (open ? "收起" : "展开") + "</button></div>" +
+        '<ol class="guide-body" id="guide-body"' + (open ? "" : " hidden") + ">" +
+        "<li>鉴于个别客户存在紧急买货需求，本流程适用于代发业务客户已转账但我方未到账的在途资金。运营部/交付中心业务组根据客户已转账未到账的单笔金额申请对Fund系统客户钱包预充值，审批后将自动调整Fund系统客户钱包余额。</li>" +
+        "<li>证明资料：申请USD 500 以上须提供《平台回执》（" + legend("receipt", "平台回执") + "）；USD 500以下须提供《转账记录》（" + legend("record", "转账记录") + "），必须涵盖信息：付款方户名；我方收款户名；我方收款账号；转账时间；转账金额。</li>" +
+        "<li>申请须以客户实际转账凭证为依据，禁止以历史转账记录或预计付款发起预充申请。</li>" +
+        "<li>申请人需确保本流程中客户对我方账户已转账信息真实、准确。一旦3个工作日内我方账户未收到该笔充值，申请人须承担相关责任。</li>" +
+        "</ol></section>";
+    }
+
+    function legendHtml(kind) {
+      const record = kind === "record";
+      const title = record ? "转账记录" : "平台回执";
+      const src = record ? "legends/transfer-record.png" : "legends/platform-receipt.png";
+      return '<div class="mask sub" id="legend-mask"><div class="dialog legend" role="dialog" aria-modal="true" aria-labelledby="legend-title">' +
+        '<div class="dialog-hd"><h2 id="legend-title">' + title + "</h2><button type=\"button\" class=\"icon-btn\" data-act=\"close-legend\" aria-label=\"关闭\">" + ICONS.close + "</button></div>" +
+        '<div class="legend-view"><img src="' + src + '" alt="' + title + '图例"></div>' +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close-legend">关闭</button></div></div></div>';
+    }
+
+    function openLegend(kind) {
+      state.dialog.legend = kind;
+      const old = document.getElementById("legend-mask");
+      if (old) old.remove();
+      const holder = document.createElement("div");
+      holder.innerHTML = legendHtml(kind);
+      document.getElementById("overlay").appendChild(holder.firstElementChild);
+    }
+
+    function closeLegend() {
+      if (state.dialog) state.dialog.legend = "";
+      const layer = document.getElementById("legend-mask");
+      if (layer) layer.remove();
+    }
+
+    function setGuide(open) {
+      state.dialog.guideOpen = open;
+      const body = document.getElementById("guide-body");
+      const button = document.getElementById("guide-toggle");
+      if (body) body.hidden = !open;
+      if (button) button.textContent = open ? "收起" : "展开";
+      if (open) {
+        const box = document.getElementById("guide");
+        if (box) box.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function rowTransferAmt(row) {
+      if (!row) return null;
+      if (row.transferAmt != null && row.transferAmt !== "") return row.transferAmt;
+      return row.amount;
+    }
+
+    function fulfillPrechargeHtml(row) {
+      const dialog = state.dialog;
+      const errors = dialog.errors || {};
+      const transfer = rowTransferAmt(row);
+      const amount = transfer == null ? "-" : money(transfer);
+      const cap = transfer == null ? "" : money(transfer);
+      const biz = "fulfill";
+      const placeholder = cap ? "请输入预充金额，不可大于转账金额 " + cap : "请输入预充金额";
+      return '<div class="mask" id="mask"><div class="dialog precharge" role="dialog" aria-modal="true" aria-labelledby="precharge-title">' +
+        '<div class="dialog-hd"><h2 id="precharge-title">预充</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="dialog-bd">' + guideHtml() +
+        '<h3 class="section-title">客户上传的转账信息</h3>' +
+        '<table class="sheet"><tbody>' +
+        "<tr><th>商户ID</th><td>" + esc(row.merchantId) + "</td><th>商户邮箱</th><td>" + esc(row.uniqueId) + "</td></tr>" +
+        "<tr><th>商户名称</th><td>" + esc(row.merchantName) + "</td><th>子业务</th><td>" + biz + "</td></tr>" +
+        "<tr><th>转账币种</th><td>" + esc(row.currency) + "</td><th>转账金额</th><td>" + esc(amount) + "</td></tr>" +
+        prechargeAttachRow(true) +
+        "</tbody></table>" +
+        '<div class="notice"><i>i</i><span>履约业务预充提交后将发起飞书审批，请等待审批结果。</span></div>' +
+        '<h3 class="section-title">预充申请信息</h3>' +
+        '<div class="form-label"><i class="req">*</i>运营部业务组<span class="hint-tag">可搜索</span></div>' +
+        '<div class="group-search"><input id="precharge-group" class="control' + (errors.group ? " bad" : "") + '" placeholder="输入小组/部门名称搜索" aria-label="运营部业务组" value="' + esc(dialog.groupQuery || "") + '">' +
+        '<span class="search-icon">' + ICONS.search + "</span>" + groupMenuHtml() + "</div>" +
+        (errors.group ? '<p class="err">' + esc(errors.group) + "</p>" : "") +
+        prechargeAmountPair(placeholder) +
+        '<div class="form-label" style="margin-top:16px"><i class="req">*</i>预充申请说明</div>' +
+        '<div class="void-box precharge-note"><textarea id="precharge-remark" class="control' + (errors.remark ? " bad" : "") + '" maxlength="500" placeholder="此处填写预充申请事由" aria-label="预充申请说明">' + esc(dialog.remark || "") + "</textarea>" +
+        '<span class="void-count" id="precharge-count">' + (dialog.remark || "").length + " / 500</span></div>" +
+        (errors.remark ? '<p class="err">' + esc(errors.remark) + "</p>" : "") +
+        "</div>" +
+        '<div class="dialog-ft precharge-ft"><span class="precharge-hint">请先查看预览一次转账凭证，尽量确保客户已经转账且符合预充材料要求。</span>' +
+        '<button type="button" class="btn default" data-act="close">取消</button><button type="button" class="btn primary" data-act="precharge-ok">提交审批</button></div></div></div>';
+    }
+
+    function adPrechargeHtml(row) {
+      const dialog = state.dialog;
+      const quota = prechargeQuota(row);
+      const biz = { "履约": "fulfill", "广告": "ad", "物流": "logistics" }[row.biz] || row.biz;
+      const transfer = rowTransferAmt(row);
+      const amount = transfer == null ? "-" : money(transfer);
+      const errors = dialog.errors || {};
+      return '<div class="mask" id="mask"><div class="dialog precharge" role="dialog" aria-modal="true" aria-labelledby="precharge-title">' +
+        '<div class="dialog-hd"><h2 id="precharge-title">预充</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="dialog-bd">' +
+        '<h3 class="section-title first">客户上传的转账信息</h3>' +
+        '<table class="sheet"><tbody>' +
+        "<tr><th>商户ID</th><td>" + esc(row.merchantId) + "</td><th>商户邮箱</th><td>" + esc(row.uniqueId) + "</td></tr>" +
+        "<tr><th>商户名称</th><td>" + esc(row.merchantName) + "</td><th>子业务</th><td>" + esc(biz) + "</td></tr>" +
+        "<tr><th>转账币种</th><td>" + esc(row.currency) + "</td><th>转账金额</th><td>" + esc(amount) + "</td></tr>" +
+        prechargeAttachRow() +
+        "</tbody></table>" +
+        '<h3 class="section-title">客户预充额度信息</h3>' +
+        '<table class="sheet"><tbody>' +
+        "<tr><th>客户预充上限币种</th><td class=\"num\">" + esc(quota.currency) + "</td><th>客户预充上限金额</th><td class=\"num\">" + money(quota.cap) + "</td></tr>" +
+        "<tr><th>客户已预充金额</th><td class=\"num\">" + money(quota.used) + "</td><th>客户可预充金额</th><td class=\"num link-num\">" + money(quota.left) + "</td></tr>" +
+        "</tbody></table>" +
+        '<h3 class="section-title">预充信息</h3>' +
+        prechargeAmountPair("请输入预充金额") +
+        '<div class="form-label" style="margin-top:16px"><i class="req">*</i>预充备注</div>' +
+        '<div class="void-box precharge-note"><textarea id="precharge-remark" class="control' + (errors.remark ? " bad" : "") + '" maxlength="500" placeholder="请输入备注信息（最多500字）">' + esc(dialog.remark || "") + "</textarea>" +
+        '<span class="void-count" id="precharge-count">' + (dialog.remark || "").length + " / 500</span></div>" +
+        (errors.remark ? '<p class="err">' + esc(errors.remark) + "</p>" : "") +
+        "</div>" +
+        '<div class="dialog-ft precharge-ft"><span class="precharge-hint">请先查看预览一次转账凭证，尽量确保客户已经转账且符合预充材料要求。</span>' +
+        '<button type="button" class="btn default" data-act="close">取消</button><button type="button" class="btn primary" data-act="precharge-ok">提交</button></div></div></div>';
+    }
+
+    function proofContentUsed(name, exceptId) {
+      const full = String(name || "").trim().toLowerCase();
+      const stem = fileStem(name);
+      if (!full) return false;
+      return state.rows.some((row) => {
+        if (row.id === exceptId) return false;
+        if (row.status === "已撤销" || row.status === "退回并作废") return false;
+        const names = row.proofFiles || [];
+        const keys = row.proofKeys || names.map(fileStem);
+        if (names.some((file) => String(file).trim().toLowerCase() === full)) return true;
+        return keys.some((key) => {
+          const value = String(key || "").trim().toLowerCase();
+          return !!value && stem === value;
+        });
+      });
+    }
+
+    function duplicateProof(files, exceptId) {
+      const seen = {};
+      let found = "";
+      (files || []).forEach((file) => {
+        if (found) return;
+        const key = String(file.name || "").trim().toLowerCase();
+        const stem = file.key || fileStem(file.name);
+        if (!key) return;
+        if (seen[key] || seen[stem] || proofContentUsed(file.name, exceptId)) found = file.name;
+        seen[key] = true;
+        if (stem) seen[stem] = true;
+      });
+      return found;
+    }
+
+    function submitPrecharge() {
+      const dialog = state.dialog;
+      if (dialog && dialog.proofChecking) return;
+      const row = currentRow();
+      const fulfill = row.biz === "履约";
+      const amountInput = document.getElementById("precharge-amount");
+      const remarkInput = document.getElementById("precharge-remark");
+      const arriveInput = document.getElementById("precharge-arrive");
+      const groupInput = document.getElementById("precharge-group");
+      dialog.amount = amountInput ? amountInput.value : "";
+      dialog.remark = remarkInput ? remarkInput.value : "";
+      dialog.arrive = arriveInput ? arriveInput.value : "";
+      if (groupInput) {
+        dialog.groupQuery = groupInput.value;
+        dialog.group = OPS_GROUPS.indexOf(groupInput.value) >= 0 ? groupInput.value : "";
+      }
+      const amount = dialog.amount.trim();
+      const remark = dialog.remark.trim();
+      const errors = {};
+      if (fulfill && !dialog.group) errors.group = "请选择运营部业务组";
+      if (!amount || !/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) errors.amount = "请输入预充金额";
+      else if (fulfill && rowTransferAmt(row) != null && Number(amount) > Number(rowTransferAmt(row))) errors.amount = "预充金额不可大于转账金额";
+      if (!remark) errors.remark = fulfill ? "请填写预充申请事由" : "请输入备注信息";
+      if (dialog.arrive && dialog.arrive < tomorrowValue()) errors.arrive = "预计到账时间只能选择今日之后的日期";
+      if (!dialog.voucher) errors.voucher = "请上传转账凭证";
+      else if (!dialog.viewed) errors.file = "请先查看预览一次转账凭证，尽量确保客户已经转账且符合预充材料要求。";
+      dialog.errors = errors;
+      if (errors.group || errors.amount || errors.arrive || errors.remark || errors.voucher || errors.file) {
+        renderOverlay();
+        return;
+      }
+      const index = Number(row.id.slice(2)) - 1;
+      row.precharge = "是";
+      row.prechargeApproval = fulfill ? "审批中" : "";
+      row.prechargeWithdrawAt = "";
+      row.prechargeCurrency = row.currency;
+      row.prechargeAmount = Number(amount);
+      row.expectedAt = dialog.arrive;
+      row.prechargeRemark = remark;
+      if (!row.prechargeNo) {
+        const tail = String(mix(index + 81) % 100).padStart(2, "0");
+        row.prechargeNo = "PF" + row.submitAt.replace(/\D/g, "").slice(0, 14) + tail;
+      }
+      row.voucher = dialog.voucher;
+      if (dialog.voucherKey) row.voucherKey = dialog.voucherKey;
+      row.others = (dialog.others || []).slice();
+      row.shots = (dialog.voucher ? [dialog.voucher] : []).concat(row.others);
+      if (fulfill) row.opsGroup = dialog.group;
+      showToast(fulfill ? "已提交审批（演示）" : "已提交预充（演示）");
+      closeDialog();
+      renderRows();
+    }
+
+    function shotsHtml() {
+      const files = rowShots(currentRow());
+      const list = files.length ? files.map((name, index) => '<li><span>' + esc(name) + '</span><button type="button" class="link" data-act="shot-preview" data-index="' + index + '">查看</button></li>').join("") : '<li><span class="dash">暂无附件</span></li>';
+      return '<div class="mask" id="mask"><div class="dialog void" role="dialog" aria-modal="true" aria-labelledby="shot-title">' +
+        '<div class="dialog-hd"><h2 id="shot-title">转账截图</h2><button type="button" class="icon-btn" data-act="close" aria-label="关闭">' + ICONS.close + "</button></div>" +
+        '<div class="void-body"><ul class="file-list">' + list + "</ul></div>" +
+        '<div class="dialog-ft"><button type="button" class="btn default" data-act="close">关闭</button></div></div></div>';
+    }
+
+    function openShots(row) {
+      state.dialog = { kind: "shots", rowId: row.id, previewName: "" };
+      renderOverlay();
+    }
+
+    function openPdf() {
+      const old = document.getElementById("pdf-mask");
+      if (old) old.remove();
+      const holder = document.createElement("div");
+      holder.innerHTML = pdfHtml();
+      document.getElementById("overlay").appendChild(holder.firstElementChild);
+    }
+
+    function closePdf() {
+      state.shotName = "";
+      const layer = document.getElementById("pdf-mask");
+      if (layer) layer.remove();
+    }
+
+    function applyList() {
+      readListDraft();
+      state.applied = Object.assign({}, state.draft);
+      state.page = 1;
+      renderRows();
+    }
+
+    function resetList() {
+      state.draft = emptyQuery();
+      state.applied = emptyQuery();
+      state.page = 1;
+      document.querySelectorAll("[data-q]").forEach((el) => {
+        el.value = "";
+        if (el.tagName === "SELECT" && el.dataset.q !== "precharge") el.classList.add("is-placeholder");
+      });
+      document.getElementById("start").value = "";
+      document.getElementById("end").value = "";
+      setDateLabel("start", "");
+      setDateLabel("end", "");
+      renderRows();
+    }
+
+    function applyFlowFilter() {
+      syncDialogFields();
+      state.dialog.applied = Object.assign({}, state.dialog.draft);
+      state.dialog.flowPage = 1;
+      state.dialog.selectedId = "";
+      state.dialog.errors = {};
+      renderOverlay();
+    }
+
+    function validateDialog() {
+      const dialog = state.dialog;
+      const errors = {};
+      if (!dialog.selectedId) errors.flow = "请选择一条收款交易";
+      if (!dialog.remark.trim()) errors.remark = "请填写备注信息";
+      dialog.errors = errors;
+      return !errors.flow && !errors.remark;
+    }
+
+    function submitDialog() {
+      syncDialogFields();
+      if (!validateDialog()) {
+        renderOverlay();
+        const target = document.getElementById(state.dialog.errors.remark ? "remark" : "flow-anchor");
+        if (target) target.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const row = currentRow();
+      const flow = state.flows.find((item) => item.id === state.dialog.selectedId);
+      row.flowId = state.dialog.selectedId;
+      row.status = "已匹配";
+      if (flow) {
+        row.creditCurrency = flow.currency;
+        row.creditAmount = flow.net;
+        row.payPlatform = flow.platform;
+        row.flowTxn = flow.txn;
+      }
+      row.matchAt = stamp(0);
+      row.matcher = CURRENT_USER[0];
+      row.matcherMail = CURRENT_USER[1];
+      row.matchRemark = state.dialog.remark.trim();
+      row.auditAt = "";
+      row.auditor = "";
+      row.auditorMail = "";
+      row.auditRemark = "";
+      showToast("已匹配（演示）");
+      closeDialog();
+      renderRows();
+    }
+
+    let toastTimer = 0;
+    function showToast(message) {
+      const el = document.getElementById("toast");
+      el.innerHTML = '<span class="toast-dot"></span><span>' + esc(message) + "</span>";
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function pickFlow(id) {
+      state.dialog.selectedId = state.dialog.selectedId === id ? "" : id;
+      document.querySelectorAll("[data-flow]").forEach((el) => {
+        const on = el.dataset.flow === state.dialog.selectedId;
+        el.checked = on;
+        el.closest("tr").classList.toggle("picked", on);
+      });
+      const error = document.getElementById("flow-error");
+      if (error && state.dialog.selectedId) error.remove();
+    }
+
+    function onAction(act, button) {
+      if (act === "search") return applyList();
+      if (act === "reset") return resetList();
+      if (act === "create") return openCreate();
+      if (act === "create-ok") return submitCreate();
+      if (act === "toggle-split" && state.dialog && state.dialog.kind === "create") {
+        syncCreate();
+        const body = document.querySelector(".dialog.create .dialog-bd");
+        const top = body ? body.scrollTop : 0;
+        state.dialog.form.split = !state.dialog.form.split;
+        renderOverlay();
+        const next = document.querySelector(".dialog.create .dialog-bd");
+        if (next) next.scrollTop = top;
+        return;
+      }
+      if (act === "remove-file" && state.dialog && state.dialog.kind === "create") {
+        syncCreate();
+        if (button.dataset.kind === "voucher") {
+          state.dialog.form.voucher = null;
+          state.dialog.form.voucherKey = "";
+          state.dialog.form.voucherReuse = false;
+          if (state.dialog.form.errors.voucher) delete state.dialog.form.errors.voucher;
+        }
+        else state.dialog.form.files.splice(Number(button.dataset.index), 1);
+        rerenderCreate();
+        return;
+      }
+      if (act === "export") return showToast("演示页不导出敏感字段");
+      if (act === "palette") return showToast("演示页未开放全局搜索");
+      if (act === "bell") return showToast("没有新通知");
+      if (act === "theme") return showToast("演示页保持浅色");
+      if (act === "account") return showToast("当前操作人：" + CURRENT_USER[0] + "（" + CURRENT_ROLE + "）");
+      if (act === "pick") {
+        const input = document.getElementById(button.dataset.which);
+        if (input && typeof input.showPicker === "function") {
+          try { input.showPicker(); return; } catch (err) { /* 未聚焦时部分浏览器会拒绝 */ }
+        }
+        if (input) input.focus();
+        return;
+      }
+      const row = state.rows.find((item) => item.id === button.dataset.id);
+      if (act === "precharge-open" && row) return openDrawer(row);
+      if (act === "precharge-form" && row && row.status === "已匹配" && !row.allocated) return openPrecharge(row);
+      if (act === "precharge-ok") return submitPrecharge();
+      if (act === "guide-toggle" && state.dialog && state.dialog.kind === "precharge") return setGuide(!state.dialog.guideOpen);
+      if (act === "guide-open" && state.dialog && state.dialog.kind === "precharge") return setGuide(true);
+      if (act === "legend" && state.dialog && state.dialog.kind === "precharge") return openLegend(button.dataset.kind);
+      if (act === "close-legend") return closeLegend();
+      if (act === "group-pick" && state.dialog && state.dialog.kind === "precharge") {
+        state.dialog.group = button.dataset.name;
+        state.dialog.groupQuery = button.dataset.name;
+        state.dialog.groupOpen = false;
+        const input = document.getElementById("precharge-group");
+        if (input) {
+          input.value = button.dataset.name;
+          input.classList.remove("bad");
+        }
+        const menu = document.getElementById("group-menu");
+        if (menu) menu.hidden = true;
+        const error = document.querySelector(".group-search + .err");
+        if (error) error.remove();
+        return;
+      }
+      if (act === "close-drawer") return closeDrawer();
+      if (act === "drawer-file") {
+        state.shotName = button.dataset.name || "";
+        return openPdf();
+      }
+      if (act === "match" && row) return openMatch(row);
+      if (act === "reject" && row && row.status === "已匹配" && isFinance()) return openInvalidate(row);
+      if (act === "void-ok") return submitVoid();
+      if (act === "revoke" && row) return tryRevoke(row);
+      if (act === "revoke-ask") return askRevokeConfirm();
+      if (act === "revoke-back" && state.dialog && state.dialog.kind === "revoke") {
+        state.dialog.confirm = false;
+        renderOverlay();
+        return;
+      }
+      if (act === "revoke-ok") return submitRevoke();
+      if (act === "close") return closeDialog();
+      if (act === "flow-search") return applyFlowFilter();
+      if (act === "ok") return submitDialog();
+      if (act === "shot" && row) return openShots(row);
+      if (act === "shot-preview" && state.dialog && state.dialog.kind === "shots") {
+        const files = rowShots(currentRow());
+        state.shotName = "";
+        state.dialog.previewName = files[Number(button.dataset.index)] || "";
+        return openPdf();
+      }
+      if (act === "precharge-voucher-remove" && state.dialog && state.dialog.kind === "precharge") {
+        syncPrecharge();
+        state.dialog.voucher = "";
+        state.dialog.voucherKey = "";
+        state.dialog.viewed = false;
+        if (state.dialog.errors) delete state.dialog.errors.voucher;
+        return rerenderPrecharge();
+      }
+      if (act === "precharge-other-remove" && state.dialog && state.dialog.kind === "precharge") {
+        syncPrecharge();
+        state.dialog.others.splice(Number(button.dataset.index), 1);
+        return rerenderPrecharge();
+      }
+      if (act === "preview-file") {
+        state.shotName = "";
+        const current = currentRow();
+        if (state.dialog && (state.dialog.kind === "precharge" || state.dialog.kind === "match")) {
+          if (button.dataset.kind === "other") {
+            const files = state.dialog.kind === "precharge" ? (state.dialog.others || []) : rowOthers(current);
+            state.dialog.previewName = files[Number(button.dataset.index)] || "";
+          } else {
+            if (state.dialog.kind === "precharge") {
+              state.dialog.viewed = true;
+              state.dialog.previewName = state.dialog.voucher || "";
+            } else state.dialog.previewName = current ? current.voucher : "";
+          }
+        } else if (state.dialog) state.dialog.previewName = "";
+        return openPdf();
+      }
+      if (act === "proof-preview" && state.dialog && state.dialog.kind === "precharge") {
+        const file = (state.dialog.proofFiles || [])[Number(button.dataset.index)];
+        state.shotName = "";
+        state.dialog.previewName = file ? file.name : "";
+        return openPdf();
+      }
+      if (act === "proof-remove" && state.dialog && state.dialog.kind === "precharge") {
+        syncPrecharge();
+        state.dialog.proofFiles.splice(Number(button.dataset.index), 1);
+        state.dialog.proofReuse = false;
+        if (state.dialog.errors && state.dialog.errors.proof) delete state.dialog.errors.proof;
+        rerenderPrecharge();
+        return;
+      }
+      if (act === "close-pdf") return closePdf();
+    }
+
+    document.getElementById("app").innerHTML = shell();
+    renderRows();
+    const hoverTip = document.createElement("div");
+    hoverTip.id = "hover-tip";
+    hoverTip.hidden = true;
+    document.body.appendChild(hoverTip);
+
+    function placeHoverTip(host) {
+      hoverTip.textContent = host.getAttribute("data-tip") || "";
+      hoverTip.hidden = false;
+      const rect = host.getBoundingClientRect();
+      const tipRect = hoverTip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      let top = rect.bottom + 8;
+      if (left + tipRect.width > window.innerWidth - 8) left = window.innerWidth - tipRect.width - 8;
+      if (left < 8) left = 8;
+      if (top + tipRect.height > window.innerHeight - 8) top = Math.max(8, rect.top - tipRect.height - 8);
+      hoverTip.style.left = left + "px";
+      hoverTip.style.top = top + "px";
+    }
+
+    document.addEventListener("mouseover", (event) => {
+      const host = event.target.closest("[data-tip]");
+      if (!host) return;
+      placeHoverTip(host);
+    });
+    document.addEventListener("mouseout", (event) => {
+      const host = event.target.closest("[data-tip]");
+      if (!host || host.contains(event.relatedTarget)) return;
+      hoverTip.hidden = true;
+    });
+    document.addEventListener("scroll", () => { hoverTip.hidden = true; }, true);
+
+    document.addEventListener("click", (event) => {
+      if (event.target.id === "legend-mask") return closeLegend();
+      if (event.target.id === "pdf-mask") return closePdf();
+      if (event.target.id === "drawer-mask") return closeDrawer();
+      if (event.target.id === "revoke-confirm-mask" && state.dialog) {
+        state.dialog.confirm = false;
+        renderOverlay();
+        return;
+      }
+      if (event.target.id === "mask") return closeDialog();
+      const flowRow = event.target.closest("tr[data-flow-row]");
+      if (flowRow && event.target.tagName !== "INPUT") return pickFlow(flowRow.dataset.flowRow);
+      const flowPage = event.target.closest("[data-fpage]");
+      if (flowPage && !flowPage.disabled && state.dialog) {
+        syncDialogFields();
+        state.dialog.flowPage = Number(flowPage.dataset.fpage);
+        renderOverlay();
+        return;
+      }
+      const pageBtn = event.target.closest("[data-page]");
+      if (pageBtn && !pageBtn.disabled && pageBtn.closest("#pager")) {
+        state.page = Number(pageBtn.dataset.page);
+        renderRows();
+        return;
+      }
+      if (state.dialog && state.dialog.kind === "precharge" && state.dialog.groupOpen && !event.target.closest(".group-search")) {
+        state.dialog.groupOpen = false;
+        const menu = document.getElementById("group-menu");
+        if (menu) menu.hidden = true;
+      }
+      const button = event.target.closest("[data-act]");
+      if (!button || button.disabled) return;
+      onAction(button.dataset.act, button);
+    });
+
+    document.addEventListener("change", (event) => {
+      const target = event.target;
+      if (target.dataset.q) {
+        state.draft[target.dataset.q] = target.value;
+        if (target.dataset.q !== "precharge") target.classList.toggle("is-placeholder", !target.value);
+      }
+      if (target.id === "start" || target.id === "end") {
+        state.draft[target.id] = target.value;
+        setDateLabel(target.id, target.value);
+      }
+      if (target.id === "page-size") {
+        state.pageSize = Number(target.value);
+        state.page = 1;
+        renderRows();
+      }
+      if (target.dataset.flow) return pickFlow(target.dataset.flow);
+      if (target.name === "create-biz" && state.dialog && state.dialog.kind === "create") {
+        syncCreate();
+        state.dialog.form.biz = target.value;
+        if (!CUSTOMERS.some((item) => item.biz === target.value && item.id === state.dialog.form.customer)) {
+          state.dialog.form.customer = "";
+          state.dialog.form.split = false;
+          state.dialog.form.ratios = {};
+        }
+        if (state.dialog.form.errors.biz) delete state.dialog.form.errors.biz;
+        renderOverlay();
+      }
+      if ((target.id === "create-customer" || target.id === "create-currency" || target.id === "create-platform") && state.dialog && state.dialog.kind === "create") {
+        syncCreate();
+        const key = target.id.replace("create-", "");
+        state.dialog.form[key] = target.value;
+        if (key === "customer" && !canSplit(createCustomer())) {
+          state.dialog.form.split = false;
+          state.dialog.form.ratios = {};
+        }
+        target.classList.toggle("is-placeholder", !target.value);
+        if (state.dialog.form.errors[key]) delete state.dialog.form.errors[key];
+        renderOverlay();
+      }
+      if (target.id === "precharge-arrive" && state.dialog && state.dialog.kind === "precharge") {
+        state.dialog.arrive = target.value;
+        const label = document.getElementById("precharge-arrive-label");
+        if (label) {
+          label.textContent = target.value || "请选择预计到账时间";
+          label.classList.toggle("placeholder", !target.value);
+        }
+      }
+      if (target.id === "create-date" && state.dialog && state.dialog.kind === "create") {
+        state.dialog.form.date = target.value;
+        const label = document.getElementById("create-date-label");
+        if (label) {
+          label.textContent = target.value || "请选择转账日期";
+          label.classList.toggle("placeholder", !target.value);
+        }
+      }
+      if (target.id === "create-voucher") {
+        addCreateVoucher(target.files);
+        target.value = "";
+      }
+      if (target.id === "create-files") {
+        addCreateExtras(target.files);
+        target.value = "";
+      }
+      if (target.id === "precharge-voucher") {
+        addPrechargeVoucher(target.files);
+        target.value = "";
+      }
+      if (target.id === "precharge-others") {
+        addPrechargeOthers(target.files);
+        target.value = "";
+      }
+      if (target.id === "flow-size" && state.dialog) {
+        syncDialogFields();
+        state.dialog.flowPageSize = Number(target.value);
+        state.dialog.flowPage = 1;
+        renderOverlay();
+      }
+      if (target.dataset.filter === "currency") target.classList.toggle("is-placeholder", !target.value);
+    });
+
+    document.addEventListener("focusin", (event) => {
+      if (event.target.id !== "precharge-group" || !state.dialog || state.dialog.kind !== "precharge") return;
+      state.dialog.groupOpen = true;
+      const menu = document.getElementById("group-menu");
+      if (menu) menu.hidden = false;
+    });
+
+    document.addEventListener("input", (event) => {
+      const target = event.target;
+      if (target.dataset.q) state.draft[target.dataset.q] = target.value;
+      if (!state.dialog) return;
+      if (target.id === "remark") {
+        state.dialog.remark = target.value;
+        target.classList.remove("bad");
+        const error = document.getElementById("remark-error");
+        if (error) error.remove();
+      }
+      if (target.id === "revoke-remark" && state.dialog && state.dialog.kind === "revoke") {
+        if (target.value.length > 200) target.value = target.value.slice(0, 200);
+        state.dialog.remark = target.value;
+        const count = document.getElementById("revoke-count");
+        if (count) count.textContent = target.value.length + " / 200";
+        if (target.value.trim()) {
+          target.classList.remove("bad");
+          state.dialog.error = "";
+          const error = target.parentElement.parentElement.querySelector(".err");
+          if (error) error.remove();
+        }
+      }
+      if (target.id === "precharge-group" && state.dialog && state.dialog.kind === "precharge") {
+        state.dialog.groupQuery = target.value;
+        state.dialog.group = OPS_GROUPS.indexOf(target.value) >= 0 ? target.value : "";
+        state.dialog.groupOpen = true;
+        const menu = document.getElementById("group-menu");
+        if (menu) {
+          const query = target.value.trim();
+          const names = OPS_GROUPS.filter((name) => !query || name.indexOf(query) >= 0);
+          menu.innerHTML = names.length ? names.map((name) => '<button type="button" class="group-opt" data-act="group-pick" data-name="' + esc(name) + '">' + esc(name) + "</button>").join("") : '<div class="group-empty">无匹配业务组</div>';
+          menu.hidden = false;
+        }
+      }
+      if (target.dataset.ratio && state.dialog && state.dialog.kind === "create") {
+        state.dialog.form.ratios[target.dataset.ratio] = target.value;
+        const item = target.closest(".ratio-item");
+        const box = target.closest(".ratio-field");
+        if (box) box.classList.remove("bad");
+        if (item) {
+          const error = item.querySelector(".err");
+          if (error) error.remove();
+        }
+        delete state.dialog.form.errors["ratio-" + target.dataset.ratio];
+        const accounts = customerAccounts(createCustomer());
+        const total = ratioTotal(accounts, state.dialog.form.ratios);
+        const warn = ratioWarn(total);
+        if (warn) state.dialog.form.errors.ratioSum = warn;
+        else delete state.dialog.form.errors.ratioSum;
+        const sumError = document.getElementById("ratio-error");
+        if (sumError) {
+          sumError.hidden = !warn;
+          sumError.textContent = warn;
+        }
+        const sum = document.getElementById("ratio-sum");
+        if (sum) {
+          const ready = total.complete && total.sum === 100;
+          sum.textContent = "合计 " + formatRatio(total.sum) + "%";
+          sum.classList.toggle("ok", ready);
+          sum.classList.toggle("bad", !!warn);
+        }
+        paintExample();
+      }
+      if (target.id === "create-amount" && state.dialog && state.dialog.kind === "create") {
+        state.dialog.form.amount = target.value;
+        paintExample();
+      }
+      if (target.id === "precharge-amount" && state.dialog && state.dialog.kind === "precharge") {
+        state.dialog.amount = target.value;
+      }
+      if (target.id === "precharge-remark" && state.dialog && state.dialog.kind === "precharge") {
+        if (target.value.length > 500) target.value = target.value.slice(0, 500);
+        state.dialog.remark = target.value;
+        const count = document.getElementById("precharge-count");
+        if (count) count.textContent = target.value.length + " / 500";
+      }
+      if (target.id === "void-remark" && state.dialog) {
+        if (target.value.length > 1000) target.value = target.value.slice(0, 1000);
+        state.dialog.remark = target.value;
+        const count = document.getElementById("void-count");
+        if (count) count.textContent = target.value.length + " / 1000";
+      }
+      if (target.id === "create-note" && state.dialog && state.dialog.kind === "create") {
+        if (target.value.length > 1000) target.value = target.value.slice(0, 1000);
+        state.dialog.form.note = target.value;
+        const count = document.getElementById("create-count");
+        if (count) count.textContent = target.value.length + " / 1000";
+      }
+      if (target.dataset.filter) state.dialog.draft[target.dataset.filter] = target.value;
+    });
+
+    document.addEventListener("paste", (event) => {
+      if (!state.dialog || !event.clipboardData || !event.clipboardData.files || !event.clipboardData.files.length) return;
+      if (state.dialog.kind === "create") {
+        event.preventDefault();
+        const slot = event.target.closest ? event.target.closest(".upload-slot") : null;
+        const target = (slot && slot.dataset.slot) || createPasteSlot;
+        if (target === "extra" || (target !== "voucher" && state.dialog.form.voucher)) addCreateExtras(event.clipboardData.files);
+        else addCreateVoucher(event.clipboardData.files);
+      }
+      if (state.dialog.kind === "precharge") {
+        const inZone = event.target.closest && event.target.closest("#proof-zone");
+        if (inZone || state.dialog.proofHover) {
+          event.preventDefault();
+          addProofFiles(event.clipboardData.files);
+        }
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (document.getElementById("legend-mask")) return closeLegend();
+        if (document.getElementById("pdf-mask")) return closePdf();
+        if (state.dialog && state.dialog.kind === "revoke" && state.dialog.confirm) {
+          state.dialog.confirm = false;
+          renderOverlay();
+          return;
+        }
+        if (state.drawerId) return closeDrawer();
+        if (state.dialog) return closeDialog();
+      }
+      if (event.key === "Enter" && event.target.dataset && event.target.dataset.q) {
+        event.preventDefault();
+        applyList();
+      }
+      if (event.key === "Enter" && event.target.dataset && event.target.dataset.filter) {
+        event.preventDefault();
+        applyFlowFilter();
+      }
+    });
+  </script>
+</body>
+</html>
