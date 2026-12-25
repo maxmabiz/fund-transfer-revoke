@@ -533,7 +533,7 @@
 </style>
 <div id="gate">
   <form class="card" id="gate-form">
-    <h1>转账审核原型</h1>
+    <h1>转账审核单撤销与预充联动</h1>
     <p>请输入访问密码</p>
     <input id="gate-pass" type="password" autocomplete="current-password" placeholder="访问密码" aria-label="访问密码">
     <p class="err" id="gate-err" hidden>密码不正确</p>
@@ -542,8 +542,8 @@
 </div>
 <script>
 (function () {
-  var HASH = "a3f0b546b728e9307255b038e2c16195d5da9c94f64beb273269769e042de0c6";
-  var KEY = "fund-transfer-review-gate";
+  var HASH = "0182dee87b3a1498f4b634b07c3cb6b0fbff607eb9f3fa7314e1680e2865cb8b";
+  var KEY = "fund-transfer-revoke-gate";
   function unlock() {
     var gate = document.getElementById("gate");
     var lock = document.getElementById("gate-lock");
